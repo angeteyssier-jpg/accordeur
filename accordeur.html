@@ -1132,14 +1132,15 @@
                 <button id="tabPianoBtn" class="tab-btn" type="button">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <rect x="3" y="4" width="18" height="16" rx="2" />
-                        <path d="M7 4v10M11 4v10M15 4v10M19 4v16" />
-                    </svg>
-                    <span>Piano</span>
-                </button>
-            </nav>
-
-            <!-- Aide Micro + Réglage global La4 -->
+            <!-- Aide Micro + Installation + Réglage global La4 -->
             <div class="header-tools">
+                <button id="installAppBtn" class="btn-help-pill" type="button" title="Installer l'application sur l'écran d'accueil ou le bureau">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                    </svg>
+                    <span class="hide-xs">Installer</span>
+                </button>
+
                 <button id="openMicHelpHeaderBtn" class="btn-help-pill" type="button" title="Comment autoriser le microphone ?">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <circle cx="12" cy="12" r="9" />
@@ -1361,42 +1362,63 @@
     </div>
 
     <!-- =====================================================================
-         SCRIPT COMPLET : ACCORDEUR NSDF + PIANO 7 OCTAVES + ASCENSEUR
+         FENÊTRE MODALE : INSTALLER L'APPLICATION SUR LE BUREAU / ÉCRAN D'ACCUEIL
+         ===================================================================== -->
+    <div id="installHelpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="installHelpTitle">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title-wrap">
+                    <div class="modal-icon-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                        </svg>
+                    </div>
+                    <h2 id="installHelpTitle" class="modal-title">Ajouter l'icône sur l'écran</h2>
+                </div>
+                <button id="closeInstallHelpTopBtn" class="btn-step" type="button" aria-label="Fermer">✕</button>
+            </div>
+
+            <div class="modal-body">
+                <p>Créez un raccourci direct sur votre téléphone ou votre ordinateur pour ouvrir l'accordeur en plein écran comme une application native :</p>
+
+                <div class="help-step ios">
+                    <h4>🍎 1. Sur iPhone / iPad (Safari)</h4>
+                    <p>1. Touchez le bouton <strong>Partager</strong> (carré avec flèche vers le haut) en bas ou en haut de l'écran.<br>
+                    2. Faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong> puis <strong>Ajouter</strong>.</p>
+                </div>
+
+                <div class="help-step">
+                    <h4>📱 2. Sur Android (Chrome / Edge)</h4>
+                    <p>1. Touchez le menu <strong>⋮</strong> en haut à droite du navigateur.<br>
+                    2. Appuyez sur <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.</p>
+                </div>
+
+                <div class="help-step https">
+                    <h4>💻 3. Sur Ordinateur (Chrome / Edge)</h4>
+                    <p>Cliquez sur le menu <strong>⋮</strong> (en haut à droite) → <strong>Caster, enregistrer et partager</strong> → <strong>Installer la page en tant qu'application</strong> (ou créez un raccourci bureau).</p>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="closeInstallHelpBottomBtn" class="btn-modal-primary" type="button">Compris</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         SCRIPT COMPLET : ACCORDEUR NSDF + PIANO 7 OCTAVES + INSTALLATION PWA
          ===================================================================== -->
     <script>
-        // --- CONSTANTES MUSICALES ---
-        const NOTES_FR = ["Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
-        const NOTES_FR_BASE = ["Do", "Do", "Ré", "Ré", "Mi", "Fa", "Fa", "Sol", "Sol", "La", "La", "Si"];
-        const NOTES_SHARP = ["", "#", "", "#", "", "", "#", "", "#", "", "#", ""];
-        const NOTES_INTL = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-        const IS_BLACK_KEY = [false, true, false, true, false, false, true, false, true, false, true, false];
-
-        // Plage 7 octaves : Do1 (MIDI 24) à Do8 (MIDI 108) = 85 touches (50 blanches)
-        const PIANO_START_MIDI = 24;
-        const PIANO_END_MIDI = 108;
-        const TOTAL_WHITE_KEYS = 50;
-
-        // --- ÉTAT GLOBAL ---
-        const state = {
-            activeTab: 'tuner',
-            a4Ref: 440,
-            audioCtx: null,
-
-            // Accordeur
-            isListening: false,
-            analyser: null,
-            mediaStream: null,
-            rafId: null,
-            smoothedCents: 0,
-            smoothedFreq: 0,
-            silenceFrames: 0,
-
+// ... existing code ... -->
             // Piano
             sustain: false,
             activeVoices: new Map(),
-            activeTouches: new Map(),
+            activePointers: new Map(),
             toggledOffInGesture: new Set(),
-            whiteKeyWidth: 54
+            whiteKeyWidth: 54,
+
+            // Installation PWA
+            deferredInstallPrompt: null
         };
 
         // --- RÉFÉRENCES DOM ---
@@ -1406,75 +1428,123 @@
             tunerView: document.getElementById('tunerView'),
             pianoView: document.getElementById('pianoView'),
 
+            installAppBtn: document.getElementById('installAppBtn'),
+            installHelpModal: document.getElementById('installHelpModal'),
+            closeInstallHelpTopBtn: document.getElementById('closeInstallHelpTopBtn'),
+            closeInstallHelpBottomBtn: document.getElementById('closeInstallHelpBottomBtn'),
+
             globalDecA4Btn: document.getElementById('globalDecA4Btn'),
-            globalIncA4Btn: document.getElementById('globalIncA4Btn'),
-            openA4ModalBtn: document.getElementById('openA4ModalBtn'),
-            globalA4Display: document.getElementById('globalA4Display'),
-            a4Drawer: document.getElementById('a4Drawer'),
-            a4Slider: document.getElementById('a4Slider'),
-            closeA4DrawerBtn: document.getElementById('closeA4DrawerBtn'),
-
-            statusBanner: document.getElementById('statusBanner'),
-            statusTitle: document.getElementById('statusTitle'),
-            statusMessage: document.getElementById('statusMessage'),
-            bannerHelpBtn: document.getElementById('bannerHelpBtn'),
-            closeBannerBtn: document.getElementById('closeBannerBtn'),
-
-            micHelpModal: document.getElementById('micHelpModal'),
-            openMicHelpHeaderBtn: document.getElementById('openMicHelpHeaderBtn'),
-            openMicHelpTunerBtn: document.getElementById('openMicHelpTunerBtn'),
-            closeMicHelpTopBtn: document.getElementById('closeMicHelpTopBtn'),
-            closeMicHelpBottomBtn: document.getElementById('closeMicHelpBottomBtn'),
-            testMicFromModalBtn: document.getElementById('testMicFromModalBtn'),
-
-            tunerCard: document.getElementById('tunerCard'),
-            tuningStatusBadge: document.getElementById('tuningStatusBadge'),
-            signalLevelText: document.getElementById('signalLevelText'),
-            gaugeCanvas: document.getElementById('gaugeCanvas'),
-            flatIndicator: document.getElementById('flatIndicator'),
-            inTuneIndicator: document.getElementById('inTuneIndicator'),
-            sharpIndicator: document.getElementById('sharpIndicator'),
-            noteFrDisplay: document.getElementById('noteFrDisplay'),
-            noteSharpDisplay: document.getElementById('noteSharpDisplay'),
-            octaveDisplay: document.getElementById('octaveDisplay'),
-            noteIntlDisplay: document.getElementById('noteIntlDisplay'),
-            measuredFreqDisplay: document.getElementById('measuredFreqDisplay'),
-            centsDisplay: document.getElementById('centsDisplay'),
-            targetFreqDisplay: document.getElementById('targetFreqDisplay'),
-            micToggleBtn: document.getElementById('micToggleBtn'),
-            micDot: document.getElementById('micDot'),
-            micBtnText: document.getElementById('micBtnText'),
-
-            pianoViewport: document.getElementById('pianoViewport'),
-            pianoKeyboard: document.getElementById('pianoKeyboard'),
-            pianoScrollbarTrack: document.getElementById('pianoScrollbarTrack'),
-            pianoScrollbarThumb: document.getElementById('pianoScrollbarThumb'),
-            visibleRangeLabel: document.getElementById('visibleRangeLabel'),
-            pianoLastNoteDisplay: document.getElementById('pianoLastNoteDisplay'),
-            octDownBtn: document.getElementById('octDownBtn'),
-            octUpBtn: document.getElementById('octUpBtn'),
-            jumpC2Btn: document.getElementById('jumpC2Btn'),
-            centerA4Btn: document.getElementById('centerA4Btn'),
-            jumpC6Btn: document.getElementById('jumpC6Btn'),
-            sustainToggleBtn: document.getElementById('sustainToggleBtn'),
-            panicStopBtn: document.getElementById('panicStopBtn')
-        };
-
-        // --- AUDIO CONTEXT ---
-        async function ensureAudioContext() {
-            if (!state.audioCtx) {
-                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                state.audioCtx = new AudioContextClass();
-            }
-            if (state.audioCtx.state === 'suspended') {
-                await state.audioCtx.resume();
-            }
-            return state.audioCtx;
-        }
-
+// ... existing code ... -->
         function midiToFreq(midi, a4 = state.a4Ref) {
             return a4 * Math.pow(2, (midi - 69) / 12);
         }
+
+        // --- CONFIGURATION MANIFESTE PWA & ICÔNE D'INSTALLATION ---
+        function setupInstallableApp() {
+            try {
+                // Génération d'une icône PNG 192x192 via canvas pour Apple Touch Icon & Manifest
+                const iconCanvas = document.createElement('canvas');
+                iconCanvas.width = 192;
+                iconCanvas.height = 192;
+                const ictx = iconCanvas.getContext('2d');
+
+                // Fond dégradé bleu nuit
+                const grad = ictx.createLinearGradient(0, 0, 192, 192);
+                grad.addColorStop(0, '#1e3a8a');
+                grad.addColorStop(1, '#0f172a');
+                ictx.fillStyle = grad;
+                ictx.beginPath();
+                ictx.roundRect(0, 0, 192, 192, 38);
+                ictx.fill();
+
+                // Dessin stylisé d'un diapason + touches de piano
+                ictx.strokeStyle = '#38bdf8';
+                ictx.lineWidth = 10;
+                ictx.lineCap = 'round';
+                ictx.beginPath();
+                ictx.moveTo(74, 42);
+                ictx.lineTo(74, 88);
+                ictx.arc(96, 88, 22, Math.PI, 0, true);
+                ictx.lineTo(118, 42);
+                ictx.moveTo(96, 110);
+                ictx.lineTo(96, 148);
+                ictx.stroke();
+
+                // Cercle de justesse vert
+                ictx.fillStyle = '#10b981';
+                ictx.beginPath();
+                ictx.arc(96, 56, 8, 0, Math.PI * 2);
+                ictx.fill();
+
+                const pngDataUrl = iconCanvas.toDataURL('image/png');
+
+                // Apple Touch Icon (iOS)
+                const appleIcon = document.createElement('link');
+                appleIcon.rel = 'apple-touch-icon';
+                appleIcon.href = pngDataUrl;
+                document.head.appendChild(appleIcon);
+
+                // Manifest Web App dynamique
+                const manifestObj = {
+                    name: 'Accordeur & Piano Studio',
+                    short_name: 'Accordeur',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    background_color: '#0b1120',
+                    theme_color: '#131c31',
+                    icons: [
+                        { src: pngDataUrl, sizes: '192x192', type: 'image/png' },
+                        { src: pngDataUrl, sizes: '512x512', type: 'image/png' }
+                    ]
+                };
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = URL.createObjectURL(blob);
+                document.head.appendChild(manifestLink);
+            } catch (e) {
+                // Ignore silencieusement si bloqué par un contexte sandbox strict
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                state.deferredInstallPrompt = e;
+            });
+
+            window.addEventListener('appinstalled', () => {
+                state.deferredInstallPrompt = null;
+                showBanner('info', 'Application installée :', 'L\'icône a été ajoutée sur votre écran.', false);
+            });
+        }
+
+        function openInstallHelpModal() {
+            dom.installHelpModal.classList.remove('hidden');
+        }
+        function closeInstallHelpModal() {
+            dom.installHelpModal.classList.add('hidden');
+        }
+
+        dom.installAppBtn.addEventListener('click', async () => {
+            if (state.deferredInstallPrompt) {
+                try {
+                    state.deferredInstallPrompt.prompt();
+                    const choice = await state.deferredInstallPrompt.userChoice;
+                    if (choice && choice.outcome === 'accepted') {
+                        state.deferredInstallPrompt = null;
+                    }
+                    return;
+                } catch (e) {
+                    // Bascule vers la modale d'aide en cas d'échec
+                }
+            }
+            openInstallHelpModal();
+        });
+
+        dom.closeInstallHelpTopBtn.addEventListener('click', closeInstallHelpModal);
+        dom.closeInstallHelpBottomBtn.addEventListener('click', closeInstallHelpModal);
+        dom.installHelpModal.addEventListener('click', (e) => {
+            if (e.target === dom.installHelpModal) closeInstallHelpModal();
+        });
 
         // --- BANNIÈRE & MODALE AIDE MICRO ---
         function showBanner(type, title, message, withMicHelp = false) {
@@ -1933,7 +2003,10 @@
         }
 
         async function triggerPianoNoteOn(midi) {
-            if (state.activeVoices.has(midi)) return;
+            // Sécurité anti-empilement : si une instance existe déjà pour cette note, on la coupe net avant de relancer
+            if (state.activeVoices.has(midi)) {
+                stopNoteImmediately(midi);
+            }
 
             const ctx = await ensureAudioContext();
             const now = ctx.currentTime;
@@ -1957,7 +2030,7 @@
             filter.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 2.2), now + 1.2);
 
             gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(0.28, now + 0.018);
+            gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
             gain.gain.exponentialRampToValueAtTime(0.16, now + 0.35);
 
             osc1.connect(filter);
@@ -1969,7 +2042,8 @@
             osc1.start(now);
             osc2.start(now);
 
-            state.activeVoices.set(midi, { osc1, osc2, gain, filter });
+            const voice = { osc1, osc2, subGain, gain, filter, released: false };
+            state.activeVoices.set(midi, voice);
 
             const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
             if (keyEl) keyEl.classList.add('active');
@@ -1981,35 +2055,85 @@
             }
         }
 
+        function stopNoteImmediately(midi) {
+            const voice = state.activeVoices.get(midi);
+            if (!voice) return;
+            state.activeVoices.delete(midi);
+
+            const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
+            if (keyEl) keyEl.classList.remove('active');
+
+            try {
+                if (state.audioCtx) {
+                    const now = state.audioCtx.currentTime;
+                    voice.gain.gain.cancelScheduledValues(now);
+                    voice.gain.gain.setValueAtTime(0.0001, now);
+                    voice.osc1.stop(now + 0.01);
+                    voice.osc2.stop(now + 0.01);
+                } else {
+                    voice.osc1.stop();
+                    voice.osc2.stop();
+                }
+            } catch (e) {}
+
+            setTimeout(() => {
+                try {
+                    voice.osc1.disconnect();
+                    voice.osc2.disconnect();
+                    voice.subGain.disconnect();
+                    voice.filter.disconnect();
+                    voice.gain.disconnect();
+                } catch (e) {}
+            }, 30);
+        }
+
         function triggerPianoNoteOff(midi, forceImmediate = false) {
             if (state.sustain && !forceImmediate) return;
             const voice = state.activeVoices.get(midi);
-            if (!voice || !state.audioCtx) return;
+            if (!voice) return;
 
-            const now = state.audioCtx.currentTime;
-            const releaseTime = forceImmediate ? 0.04 : 0.25;
+            // Retrait immédiat de la carte des voix actives et extinction visuelle de la touche
+            state.activeVoices.delete(midi);
+            const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
+            if (keyEl) keyEl.classList.remove('active');
 
-            voice.gain.gain.cancelScheduledValues(now);
-            voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
-            voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + releaseTime);
-
-            setTimeout(() => {
+            if (!state.audioCtx || forceImmediate) {
                 try {
                     voice.osc1.stop();
                     voice.osc2.stop();
                     voice.osc1.disconnect();
                     voice.osc2.disconnect();
+                    voice.gain.disconnect();
                 } catch (e) {}
-            }, releaseTime * 1000 + 30);
+                return;
+            }
 
-            state.activeVoices.delete(midi);
-            const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
-            if (keyEl) keyEl.classList.remove('active');
+            const now = state.audioCtx.currentTime;
+            const releaseTime = 0.06; // Relâchement net de 60 ms sans traînée infinie
+
+            try {
+                voice.gain.gain.cancelScheduledValues(now);
+                voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
+                voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + releaseTime);
+                voice.osc1.stop(now + releaseTime + 0.015);
+                voice.osc2.stop(now + releaseTime + 0.015);
+            } catch (e) {}
+
+            setTimeout(() => {
+                try {
+                    voice.osc1.disconnect();
+                    voice.osc2.disconnect();
+                    voice.subGain.disconnect();
+                    voice.filter.disconnect();
+                    voice.gain.disconnect();
+                } catch (e) {}
+            }, 120);
         }
 
         function stopAllPianoNotes(force = true) {
-            Array.from(state.activeVoices.keys()).forEach(midi => triggerPianoNoteOff(midi, force));
-            state.activeTouches.clear();
+            Array.from(state.activeVoices.keys()).forEach(midi => stopNoteImmediately(midi));
+            dom.pianoKeyboard.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
+            state.activePointers.clear();
             state.toggledOffInGesture.clear();
         }
 
@@ -2024,7 +2148,7 @@
         function handleKeyPressDown(midi) {
             if (midi === null) return;
             if (state.sustain && state.activeVoices.has(midi)) {
-                triggerPianoNoteOff(midi, true);
+                stopNoteImmediately(midi);
                 state.toggledOffInGesture.add(midi);
             } else {
                 state.toggledOffInGesture.delete(midi);
@@ -2032,8 +2156,8 @@
             }
         }
 
-        function syncTouchesToVoices() {
-            const neededMidis = new Set(state.activeTouches.values());
+        function syncPointersToVoices() {
+            const neededMidis = new Set(state.activePointers.values());
 
             if (!state.sustain) {
                 Array.from(state.activeVoices.keys()).forEach(midi => {
@@ -2056,72 +2180,52 @@
             });
         }
 
-        dom.pianoKeyboard.addEventListener('touchstart', (e) => {
+        // Gestion unifiée Pointer Events (souris + tactile multi-doigts + stylet)
+        dom.pianoKeyboard.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
             e.preventDefault();
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                const t = e.changedTouches[i];
-                const midi = getMidiAtPoint(t.clientX, t.clientY);
-                if (midi !== null) {
-                    state.activeTouches.set(t.identifier, midi);
+            const midi = getMidiAtPoint(e.clientX, e.clientY);
+            if (midi !== null) {
+                state.activePointers.set(e.pointerId, midi);
+                handleKeyPressDown(midi);
+                syncPointersToVoices();
+            }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!state.activePointers.has(e.pointerId)) return;
+            const prevMidi = state.activePointers.get(e.pointerId);
+            const midi = getMidiAtPoint(e.clientX, e.clientY);
+            if (midi !== null) {
+                state.activePointers.set(e.pointerId, midi);
+                if (midi !== prevMidi) {
                     handleKeyPressDown(midi);
                 }
-            }
-            syncTouchesToVoices();
-        }, { passive: false });
-
-        dom.pianoKeyboard.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                const t = e.changedTouches[i];
-                const prevMidi = state.activeTouches.get(t.identifier);
-                const midi = getMidiAtPoint(t.clientX, t.clientY);
-                if (midi !== null) {
-                    state.activeTouches.set(t.identifier, midi);
-                    if (midi !== prevMidi) handleKeyPressDown(midi);
-                } else {
-                    state.activeTouches.delete(t.identifier);
-                }
-            }
-            syncTouchesToVoices();
-        }, { passive: false });
-
-        const handleTouchEnd = (e) => {
-            e.preventDefault();
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                state.activeTouches.delete(e.changedTouches[i].identifier);
-            }
-            syncTouchesToVoices();
-        };
-        dom.pianoKeyboard.addEventListener('touchend', handleTouchEnd, { passive: false });
-        dom.pianoKeyboard.addEventListener('touchcancel', handleTouchEnd, { passive: false });
-
-        let isMouseDown = false;
-        dom.pianoKeyboard.addEventListener('mousedown', (e) => {
-            isMouseDown = true;
-            const midi = getMidiAtPoint(e.clientX, e.clientY);
-            if (midi !== null) {
-                state.activeTouches.set('mouse', midi);
-                handleKeyPressDown(midi);
-                syncTouchesToVoices();
-            }
-        });
-        window.addEventListener('mousemove', (e) => {
-            if (!isMouseDown) return;
-            const prevMidi = state.activeTouches.get('mouse');
-            const midi = getMidiAtPoint(e.clientX, e.clientY);
-            if (midi !== null) {
-                state.activeTouches.set('mouse', midi);
-                if (midi !== prevMidi) handleKeyPressDown(midi);
             } else {
-                state.activeTouches.delete('mouse');
+                state.activePointers.delete(e.pointerId);
             }
-            syncTouchesToVoices();
+            syncPointersToVoices();
         });
-        window.addEventListener('mouseup', () => {
-            if (!isMouseDown) return;
-            isMouseDown = false;
-            state.activeTouches.delete('mouse');
-            syncTouchesToVoices();
+
+        function releasePointer(e) {
+            if (!state.activePointers.has(e.pointerId)) return;
+            state.activePointers.delete(e.pointerId);
+            syncPointersToVoices();
+        }
+
+        window.addEventListener('pointerup', releasePointer);
+        window.addEventListener('pointercancel', releasePointer);
+
+        // Sécurité absolue : si l'utilisateur change d'application ou perd le focus
+        window.addEventListener('blur', () => {
+            state.activePointers.clear();
+            if (!state.sustain) stopAllPianoNotes(true);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                state.activePointers.clear();
+                if (!state.sustain) stopAllPianoNotes(true);
+            }
         });
 
         dom.sustainToggleBtn.addEventListener('click', () => {
@@ -2220,6 +2324,7 @@
         });
 
         window.addEventListener('DOMContentLoaded', () => {
+            setupInstallableApp();
             drawGauge(0, false, false);
             buildPianoKeyboard();
             const initialX = 24.5 * state.whiteKeyWidth - (dom.pianoViewport.clientWidth || window.innerWidth) / 2;
