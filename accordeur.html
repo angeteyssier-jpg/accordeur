@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Accordeur & Piano" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>Accordeur & Piano Studio</title>
   <style>
     :root {
@@ -793,11 +795,11 @@
       pitch: { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null, status: "idle" },
       refPlayingMidi: null,
       sustainedMidis: new Set(),
-      activeVoices: new Map(), // midi -> { stopFn }
-      pointerToMidi: new Map(), // pointerId -> midi
+      activeVoices: new Map(),
+      pointerToMidi: new Map(),
       deferredInstallPrompt: null,
-      sampleCache: new Map(), // "inst:midi" -> AudioBuffer
-      sampleLoading: new Set() // "inst:midi"
+      sampleCache: new Map(),
+      sampleLoading: new Set()
     };
 
     const dom = {
@@ -850,6 +852,12 @@
     let micSource = null;
     let rafId = null;
     let refOscNodes = null;
+
+    let smoothedCents = 0;
+    let smoothedFreq = null;
+    let candidateNoteMidi = null;
+    let candidateCount = 0;
+    let lockedMidi = null;
 
     function ensureAudioContext() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -974,10 +982,10 @@
       openModal(
         "Autoriser le microphone dans le navigateur",
         `<ul>
-          <li><strong>Connexion sécurisée :</strong> l'accès au micro nécessite <strong>HTTPS</strong> ou <strong>localhost</strong> (évitez l'ouverture directe en <code>file://</code> si le navigateur bloque le micro).</li>
-          <li><strong>Chrome / Edge (Android & PC) :</strong> cliquez sur l'icône de cadenas ou de paramètres à gauche de l'adresse URL, puis activez <strong>Microphone</strong> et rechargez si besoin.</li>
-          <li><strong>Safari (iPhone / iPad) :</strong> touchez le bouton <strong>aA</strong> ou l'icône de page dans la barre d'adresse → <strong>Réglages du site web</strong> → <strong>Microphone</strong> → <strong>Autoriser</strong>.</li>
-          <li><strong>Firefox :</strong> cliquez sur l'icône de permissions dans la barre d'adresse pour effacer un éventuel blocage temporaire, puis réessayez.</li>
+          <li><strong>Connexion sécurisée :</strong> l'accès au micro nécessite <strong>HTTPS</strong> ou <strong>localhost</strong>.</li>
+          <li><strong>Chrome / Edge (Android & PC) :</strong> cliquez sur l'icône à gauche de l'adresse URL, puis activez <strong>Microphone</strong>.</li>
+          <li><strong>Safari (iPhone / iPad) :</strong> touchez <strong>aA</strong> dans la barre d'adresse → <strong>Réglages du site web</strong> → <strong>Microphone</strong> → <strong>Autoriser</strong>.</li>
+          <li><strong>Firefox :</strong> cliquez sur l'icône de permissions dans la barre d'adresse pour autoriser le microphone.</li>
         </ul>`,
         "Tester le micro",
         () => {
@@ -1005,9 +1013,9 @@
       openModal(
         "Installer l'application sur l'écran d'accueil / bureau",
         `<ul>
-          <li><strong>Android / Chrome / Edge :</strong> ouvrez le menu <strong>⋮</strong> (ou <strong>⋯</strong>) du navigateur puis choisissez <strong>Installer l'application</strong> ou <strong>Ajouter à l'écran d'accueil</strong>.</li>
-          <li><strong>iPhone / iPad (Safari) :</strong> touchez le bouton <strong>Partager</strong> (carré avec flèche vers le haut) puis <strong>Sur l'écran d'accueil</strong>.</li>
-          <li><strong>Ordinateur :</strong> cliquez sur l'icône d'installation dans la barre d'adresse ou utilisez le menu du navigateur pour créer un raccourci d'application.</li>
+          <li>Assurez-vous que <code>manifest.json</code>, <code>icon-192.png</code> et <code>icon-512.png</code> sont bien à la racine de votre site GitHub Pages.</li>
+          <li><strong>Android / Chrome / Edge :</strong> ouvrez le menu <strong>⋮</strong> puis choisissez <strong>Installer l'application</strong> ou <strong>Ajouter à l'écran d'accueil</strong>.</li>
+          <li><strong>iPhone / iPad (Safari) :</strong> touchez <strong>Partager</strong> puis <strong>Sur l'écran d'accueil</strong>.</li>
         </ul>`
       );
     });
@@ -1070,17 +1078,19 @@
       });
     }
 
-    /* Détection de fréquence (Autocorrélation) */
+    /* Détection de fréquence stabilisée (Autocorrélation + interpolation + lissage) */
     function detectPitchAutocorrelation(buf, sampleRate) {
       let rms = 0;
       for (let i = 0; i < buf.length; i++) {
         rms += buf[i] * buf[i];
       }
       rms = Math.sqrt(rms / buf.length);
-      if (rms < 0.012) return null;
+      if (rms < 0.025) return null;
 
-      const minLag = Math.floor(sampleRate / 1400);
-      const maxLag = Math.min(buf.length - 2, Math.floor(sampleRate / 55));
+      const minLag = Math.floor(sampleRate / 1200);
+      const maxLag = Math.min(buf.length - 2, Math.floor(sampleRate / 65));
+      const corrArr = new Float32Array(maxLag + 2);
+
       let bestLag = -1;
       let bestCorr = 0;
 
@@ -1097,14 +1107,24 @@
         }
         const denom = Math.sqrt(normA * normB) || 1;
         const normalized = corr / denom;
+        corrArr[lag] = normalized;
         if (normalized > bestCorr) {
           bestCorr = normalized;
           bestLag = lag;
         }
       }
 
-      if (bestLag <= 0 || bestCorr < 0.85) return null;
-      return sampleRate / bestLag;
+      if (bestLag <= minLag || bestCorr < 0.92) return null;
+
+      // Interpolation parabolique autour du pic pour plus de précision
+      const y1 = corrArr[bestLag - 1] ?? bestCorr;
+      const y2 = corrArr[bestLag] ?? bestCorr;
+      const y3 = corrArr[bestLag + 1] ?? bestCorr;
+      const denom = 2 * (y1 - 2 * y2 + y3);
+      const delta = denom !== 0 ? (y1 - y3) / denom : 0;
+      const refinedLag = bestLag + Math.max(-0.5, Math.min(0.5, delta));
+
+      return sampleRate / refinedLag;
     }
 
     function updateTunerUI() {
@@ -1218,21 +1238,43 @@
     function tunerLoop() {
       if (!state.micActive || !analyser || !timeBuffer || !audioCtx) return;
       analyser.getFloatTimeDomainData(timeBuffer);
-      const freq = detectPitchAutocorrelation(timeBuffer, audioCtx.sampleRate);
+      const rawFreq = detectPitchAutocorrelation(timeBuffer, audioCtx.sampleRate);
 
-      if (freq && freq >= 55 && freq <= 1400) {
-        const midiFloat = freqToMidiFloat(freq, state.a4);
+      if (rawFreq && rawFreq >= 65 && rawFreq <= 1200) {
+        smoothedFreq = smoothedFreq === null ? rawFreq : smoothedFreq + (rawFreq - smoothedFreq) * 0.25;
+        const midiFloat = freqToMidiFloat(smoothedFreq, state.a4);
         const nearestMidi = Math.round(midiFloat);
-        const names = formatNote(nearestMidi);
+
+        if (nearestMidi === candidateNoteMidi) {
+          candidateCount++;
+        } else {
+          candidateNoteMidi = nearestMidi;
+          candidateCount = 1;
+        }
+
+        if (candidateCount >= 4) {
+          lockedMidi = nearestMidi;
+        }
+
+        const activeMidi = lockedMidi ?? nearestMidi;
+        const rawCents = Math.max(-50, Math.min(50, (midiFloat - activeMidi) * 100));
+        smoothedCents += (rawCents - smoothedCents) * 0.2;
+
+        const names = formatNote(activeMidi);
         state.pitch = {
-          freq,
+          freq: smoothedFreq,
           noteFr: names.fr,
           noteEn: names.en,
-          cents: (midiFloat - nearestMidi) * 100,
-          targetFreq: midiToFreq(nearestMidi, state.a4),
+          cents: smoothedCents,
+          targetFreq: midiToFreq(activeMidi, state.a4),
           status: "detected"
         };
       } else {
+        candidateNoteMidi = null;
+        candidateCount = 0;
+        lockedMidi = null;
+        smoothedFreq = null;
+        smoothedCents *= 0.65;
         state.pitch.freq = null;
         state.pitch.noteFr = "--";
         state.pitch.noteEn = "--";
@@ -1300,6 +1342,11 @@
       dom.micToggleBtn.textContent = "🎙️ Activer le microphone";
       dom.micToggleBtn.classList.remove("listening");
       dom.statusLine.textContent = "Microphone arrêté.";
+      candidateNoteMidi = null;
+      candidateCount = 0;
+      lockedMidi = null;
+      smoothedFreq = null;
+      smoothedCents = 0;
       state.pitch.freq = null;
       state.pitch.noteFr = "--";
       state.pitch.noteEn = "--";
@@ -1313,7 +1360,7 @@
       else startMicrophone();
     });
 
-    /* Choix d'instrument (Synthèse locale hors ligne + Échantillons réseau optionnels) */
+    /* Choix d'instrument */
     dom.instrumentSelect.addEventListener("change", () => {
       state.instrument = dom.instrumentSelect.value;
       if (state.instrument.startsWith("local:")) {
@@ -1360,7 +1407,6 @@
         addOsc("triangle", 1, 0.28, 5);
         gain.gain.exponentialRampToValueAtTime(0.2, now + 0.09);
       } else {
-        // local:piano
         addOsc("triangle", 1, 0.65);
         addOsc("sine", 2, 0.22);
         gain.gain.exponentialRampToValueAtTime(0.25, now + 0.012);
@@ -1469,7 +1515,6 @@
           const src = ctx.createBufferSource();
           const gain = ctx.createGain();
           src.buffer = cached;
-          // Ajustement fin si La4 diffère de 440 Hz
           src.playbackRate.setValueAtTime(state.a4 / 440, now);
           gain.gain.setValueAtTime(0.85, now);
           src.connect(gain);
@@ -1500,7 +1545,6 @@
           return;
         }
 
-        // Déclenche le son local immédiatement sans latence, et précharge l'échantillon réseau
         const fallbackStop = createLocalVoice(ctx, midi, freq, now);
         state.activeVoices.set(midi, { stop: fallbackStop });
         setKeyPressedVisual(midi, true);
