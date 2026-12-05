@@ -515,7 +515,7 @@
 
     .modal {
       width: 100%;
-      max-width: 460px;
+      max-width: 480px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -529,10 +529,64 @@
 
     .modal-header { display: flex; align-items: center; justify-content: space-between; }
     .modal-header h2 { margin: 0; font-size: 1rem; }
-    .modal li { font-size: 0.85rem; line-height: 1.4; color: #cbd5e1; }
-    .modal ul { padding-left: 16px; margin: 0; display: flex; flex-direction: column; gap: 5px; }
+    .modal h3 { margin: 6px 0 2px 0; font-size: 0.88rem; color: var(--accent); }
+    .modal li { font-size: 0.82rem; line-height: 1.35; color: #cbd5e1; }
+    .modal ul { padding-left: 16px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
     .modal-footer { display: flex; justify-content: flex-end; gap: 6px; }
     .ver-tag { font-size: 0.75rem; color: var(--muted); font-weight: 600; margin: 0; }
+
+    .settings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 4px;
+    }
+
+    .setting-row {
+      background: var(--surface-3);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .setting-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .setting-name {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .setting-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .setting-val {
+      min-width: 54px;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .setting-desc {
+      font-size: 0.73rem;
+      line-height: 1.3;
+      color: var(--muted);
+      margin: 0;
+    }
   </style>
 </head>
 <body>
@@ -685,7 +739,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v1.03";
+    const APP_VERSION = "v1.05";
     const NOTE_NAMES_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     const NOTE_NAMES_FR = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
     const IS_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -694,6 +748,13 @@
     const MIDI_MAX = 108;
     const ALTO_A4_MIDI = 69;
     const SOUNDFONT_BASE = "https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/";
+
+    const DEFAULT_TUNER_CFG = {
+      rmsThreshold: 0.008,
+      silentFramesLimit: 28,
+      centsSmoothing: 0.15,
+      centsDecay: 0.92
+    };
 
     const TUNINGS = {
       chromatic: {
@@ -773,6 +834,7 @@
       tuningKey: "chromatic",
       instrument: "local:piano",
       keyWidth: 46,
+      tunerCfg: { ...DEFAULT_TUNER_CFG },
       pitch: { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null },
       highlightedTargetMidi: null,
       refPlayingMidi: null,
@@ -884,6 +946,108 @@
     dom.a4Plus.addEventListener("click", () => setA4(state.a4 + 1));
     dom.presetSelect.addEventListener("change", () => setA4(Number(dom.presetSelect.value)));
 
+    function round3(n) { return Math.round(n * 1000) / 1000; }
+    function round2(n) { return Math.round(n * 100) / 100; }
+
+    function formatCfgVal(key, val) {
+      if (key === "rmsThreshold") return val.toFixed(3);
+      if (key === "silentFramesLimit") return `${val} img`;
+      if (key === "centsSmoothing") return `${Math.round(val * 100)} %`;
+      if (key === "centsDecay") return val.toFixed(2);
+      return String(val);
+    }
+
+    function stepCfg(key, delta) {
+      if (key === "rmsThreshold") {
+        state.tunerCfg.rmsThreshold = Math.max(0.002, Math.min(0.05, round3(state.tunerCfg.rmsThreshold + delta)));
+      } else if (key === "silentFramesLimit") {
+        state.tunerCfg.silentFramesLimit = Math.max(5, Math.min(60, Math.round(state.tunerCfg.silentFramesLimit + delta)));
+      } else if (key === "centsSmoothing") {
+        state.tunerCfg.centsSmoothing = Math.max(0.05, Math.min(0.6, round2(state.tunerCfg.centsSmoothing + delta)));
+      } else if (key === "centsDecay") {
+        state.tunerCfg.centsDecay = Math.max(0.5, Math.min(0.99, round2(state.tunerCfg.centsDecay + delta)));
+      }
+      refreshModalSettingsValues();
+    }
+
+    function resetCfgKey(key) {
+      state.tunerCfg[key] = DEFAULT_TUNER_CFG[key];
+      refreshModalSettingsValues();
+    }
+
+    function refreshModalSettingsValues() {
+      dom.modalBody.querySelectorAll("[data-cfg-val]").forEach((el) => {
+        const key = el.dataset.cfgVal;
+        el.textContent = formatCfgVal(key, state.tunerCfg[key]);
+      });
+    }
+
+    function buildHelpAndSettingsHtml() {
+      return `
+        <h3>Réglages actifs de l'accordeur</h3>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-top">
+              <span class="setting-name">Seuil RMS (sensibilité)</span>
+              <div class="setting-controls">
+                <button type="button" class="mini-btn" onclick="stepCfg('rmsThreshold', -0.002)">−</button>
+                <span class="setting-val" data-cfg-val="rmsThreshold">${formatCfgVal("rmsThreshold", state.tunerCfg.rmsThreshold)}</span>
+                <button type="button" class="mini-btn" onclick="stepCfg('rmsThreshold', 0.002)">+</button>
+                <button type="button" class="mini-btn" onclick="resetCfgKey('rmsThreshold')">Défaut</button>
+              </div>
+            </div>
+            <p class="setting-desc">Plus bas = garde le Mi aigu plus longtemps quand le son faiblit ; plus haut = coupe plus vite les bruits.</p>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-top">
+              <span class="setting-name">Persistance avant remise à zéro</span>
+              <div class="setting-controls">
+                <button type="button" class="mini-btn" onclick="stepCfg('silentFramesLimit', -4)">−</button>
+                <span class="setting-val" data-cfg-val="silentFramesLimit">${formatCfgVal("silentFramesLimit", state.tunerCfg.silentFramesLimit)}</span>
+                <button type="button" class="mini-btn" onclick="stepCfg('silentFramesLimit', 4)">+</button>
+                <button type="button" class="mini-btn" onclick="resetCfgKey('silentFramesLimit')">Défaut</button>
+              </div>
+            </div>
+            <p class="setting-desc">Nombre d'images sans signal avant de réinitialiser l'affichage. Évite les sauts rapides vers le centre.</p>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-top">
+              <span class="setting-name">Lissage de l'aiguille</span>
+              <div class="setting-controls">
+                <button type="button" class="mini-btn" onclick="stepCfg('centsSmoothing', -0.03)">−</button>
+                <span class="setting-val" data-cfg-val="centsSmoothing">${formatCfgVal("centsSmoothing", state.tunerCfg.centsSmoothing)}</span>
+                <button type="button" class="mini-btn" onclick="stepCfg('centsSmoothing', 0.03)">+</button>
+                <button type="button" class="mini-btn" onclick="resetCfgKey('centsSmoothing')">Défaut</button>
+              </div>
+            </div>
+            <p class="setting-desc">Plus faible = aiguille plus stable face à la réverbération d'un ressort ; plus élevé = réaction plus vive.</p>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-top">
+              <span class="setting-name">Retour progressif au centre</span>
+              <div class="setting-controls">
+                <button type="button" class="mini-btn" onclick="stepCfg('centsDecay', -0.04)">−</button>
+                <span class="setting-val" data-cfg-val="centsDecay">${formatCfgVal("centsDecay", state.tunerCfg.centsDecay)}</span>
+                <button type="button" class="mini-btn" onclick="stepCfg('centsDecay', 0.04)">+</button>
+                <button type="button" class="mini-btn" onclick="resetCfgKey('centsDecay')">Défaut</button>
+              </div>
+            </div>
+            <p class="setting-desc">Maintient la dernière position des cents à l'arrêt du son au lieu de revenir brusquement à 0.</p>
+          </div>
+        </div>
+
+        <h3>Autorisation microphone</h3>
+        <ul>
+          <li><strong>HTTPS requis :</strong> vérifiez que l'adresse commence par <code>https://</code>.</li>
+          <li><strong>Chrome / Edge :</strong> icône à gauche de l'URL → <strong>Microphone</strong> → Autoriser.</li>
+          <li><strong>Safari iOS :</strong> bouton <strong>aA</strong> → <strong>Réglages du site web</strong> → <strong>Microphone</strong> → Autoriser.</li>
+        </ul>
+      `;
+    }
+
     let modalActionCallback = null;
     function openModal(title, htmlContent, actionLabel = null, onAction = null) {
       dom.modalTitle.textContent = `${title} · ${APP_VERSION}`;
@@ -905,14 +1069,10 @@
 
     function showMicHelpModal() {
       openModal(
-        "Autoriser le microphone",
-        `<ul>
-          <li><strong>HTTPS requis :</strong> vérifiez que l'adresse commence par <code>https://</code>.</li>
-          <li><strong>Chrome / Edge :</strong> icône à gauche de l'URL → <strong>Microphone</strong> → Autoriser.</li>
-          <li><strong>Safari iOS :</strong> bouton <strong>aA</strong> → <strong>Réglages du site web</strong> → <strong>Microphone</strong> → Autoriser.</li>
-        </ul>`,
-        "Tester le micro",
-        () => { if (!state.micActive) startMicrophone(); }
+        "Réglages & Micro",
+        buildHelpAndSettingsHtml(),
+        state.micActive ? null : "Tester le micro",
+        state.micActive ? null : () => { if (!state.micActive) startMicrophone(); }
       );
     }
     dom.micHelpBtn.addEventListener("click", showMicHelpModal);
@@ -1019,13 +1179,11 @@
       return best;
     }
 
-    // Détection YIN (CMNDF) : choisit le premier minimum sous le seuil afin d'éviter
-    // les sauts d'octave inférieure ou de sous-harmoniques (ex. Mi4 pris pour La2)
     function detectPitchYin(buf, sampleRate) {
       let rms = 0;
       for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
       rms = Math.sqrt(rms / buf.length);
-      if (rms < 0.02) return null;
+      if (rms < state.tunerCfg.rmsThreshold) return null;
 
       const minLag = Math.max(2, Math.floor(sampleRate / 1100));
       const maxLag = Math.min(Math.floor(buf.length / 2), Math.floor(sampleRate / 55));
@@ -1176,15 +1334,16 @@
         const activeMidi = lockedMidi ?? nearestMidi;
         const targetF = midiToFreq(activeMidi, state.a4);
         const rawCents = Math.max(-50, Math.min(50, 1200 * Math.log2(smoothedFreq / targetF)));
-        smoothedCents += (rawCents - smoothedCents) * 0.15;
+        smoothedCents += (rawCents - smoothedCents) * state.tunerCfg.centsSmoothing;
         const names = formatNote(activeMidi);
         state.pitch = { freq: smoothedFreq, noteFr: names.fr, noteEn: names.en, cents: smoothedCents, targetFreq: targetF };
         updateTargetStringHighlight(activeMidi);
       } else {
         silentFrames++;
-        if (silentFrames > 8) {
+        smoothedCents *= state.tunerCfg.centsDecay;
+        if (silentFrames > state.tunerCfg.silentFramesLimit) {
           freqHistory.length = 0;
-          candidateNoteMidi = null; candidateCount = 0; lockedMidi = null; smoothedFreq = null; smoothedCents *= 0.65;
+          candidateNoteMidi = null; candidateCount = 0; lockedMidi = null; smoothedFreq = null;
           state.pitch = { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null };
           updateTargetStringHighlight(null);
         }
@@ -1200,7 +1359,6 @@
         micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
         micSource = ctx.createMediaStreamSource(micStream);
 
-        // Filtrage passe-bande pour isoler les cordes et atténuer les bruits graves / harmoniques hautes
         micHighPass = ctx.createBiquadFilter();
         micHighPass.type = "highpass";
         micHighPass.frequency.value = 65;
