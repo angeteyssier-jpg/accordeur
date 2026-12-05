@@ -322,7 +322,8 @@
     }
 
     .tone-btn.target {
-      border-color: rgba(34, 197, 94, 0.55);
+      border-color: rgba(34, 197, 94, 0.65);
+      background: rgba(34, 197, 94, 0.14);
       color: #86efac;
     }
 
@@ -684,7 +685,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v1.02";
+    const APP_VERSION = "v1.03";
     const NOTE_NAMES_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     const NOTE_NAMES_FR = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
     const IS_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -773,6 +774,7 @@
       instrument: "local:piano",
       keyWidth: 46,
       pitch: { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null },
+      highlightedTargetMidi: null,
       refPlayingMidi: null,
       sustainedMidis: new Set(),
       activeVoices: new Map(),
@@ -828,7 +830,9 @@
     };
 
     let audioCtx = null, analyser = null, timeBuffer = null, micStream = null, micSource = null, rafId = null, refOscNodes = null;
+    let micHighPass = null, micLowPass = null;
     let smoothedCents = 0, smoothedFreq = null, candidateNoteMidi = null, candidateCount = 0, lockedMidi = null;
+    const freqHistory = [];
 
     function ensureAudioContext() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -966,24 +970,35 @@
       btnEl.classList.add("playing");
     }
 
-    function buildStringTones(highlightMidi = null) {
+    function buildStringTones() {
       const tuning = TUNINGS[state.tuningKey] || TUNINGS.chromatic;
       dom.stringTones.innerHTML = "";
       dom.stringTones.style.gridTemplateColumns = `repeat(${Math.max(1, tuning.strings.length)}, minmax(0, 1fr))`;
       tuning.strings.forEach((s) => {
         const btn = document.createElement("button");
-        btn.className = "tone-btn" + (highlightMidi === s.midi ? " target" : "");
+        btn.className = "tone-btn";
+        btn.dataset.midi = String(s.midi);
         btn.textContent = s.label;
         btn.title = `${s.label} (${midiToFreq(s.midi, state.a4).toFixed(1)} Hz)`;
         btn.addEventListener("click", () => toggleRefTone(s.midi, btn));
         dom.stringTones.appendChild(btn);
+      });
+      updateTargetStringHighlight(state.highlightedTargetMidi);
+    }
+
+    function updateTargetStringHighlight(targetMidi) {
+      if (state.highlightedTargetMidi === targetMidi && dom.stringTones.children.length > 0) return;
+      state.highlightedTargetMidi = targetMidi;
+      dom.stringTones.querySelectorAll(".tone-btn").forEach((btn) => {
+        btn.classList.toggle("target", targetMidi !== null && Number(btn.dataset.midi) === targetMidi);
       });
     }
 
     dom.tuningSelect.addEventListener("change", () => {
       state.tuningKey = dom.tuningSelect.value;
       stopRefTone();
-      buildStringTones(null);
+      state.highlightedTargetMidi = null;
+      buildStringTones();
     });
 
     function findTargetMidiForFreq(freq) {
@@ -1004,32 +1019,72 @@
       return best;
     }
 
-    function detectPitchAutocorrelation(buf, sampleRate) {
+    // Détection YIN (CMNDF) : choisit le premier minimum sous le seuil afin d'éviter
+    // les sauts d'octave inférieure ou de sous-harmoniques (ex. Mi4 pris pour La2)
+    function detectPitchYin(buf, sampleRate) {
       let rms = 0;
       for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
       rms = Math.sqrt(rms / buf.length);
-      if (rms < 0.025) return null;
+      if (rms < 0.02) return null;
 
-      const minLag = Math.floor(sampleRate / 1200);
-      const maxLag = Math.min(buf.length - 2, Math.floor(sampleRate / 55));
-      const corrArr = new Float32Array(maxLag + 2);
-      let bestLag = -1, bestCorr = 0;
+      const minLag = Math.max(2, Math.floor(sampleRate / 1100));
+      const maxLag = Math.min(Math.floor(buf.length / 2), Math.floor(sampleRate / 55));
+      if (maxLag <= minLag + 4) return null;
+
+      const halfLen = Math.floor(buf.length / 2);
+      const diff = new Float32Array(maxLag + 2);
+      const cmndf = new Float32Array(maxLag + 2);
+      cmndf[0] = 1;
+
+      let runningSum = 0;
+      for (let lag = 1; lag <= maxLag + 1; lag++) {
+        let sum = 0;
+        for (let i = 0; i < halfLen; i++) {
+          const d = buf[i] - buf[i + lag];
+          sum += d * d;
+        }
+        diff[lag] = sum;
+        runningSum += sum;
+        cmndf[lag] = runningSum > 0 ? (sum * lag) / runningSum : 1;
+      }
+
+      const threshold = 0.14;
+      let bestLag = -1;
 
       for (let lag = minLag; lag <= maxLag; lag++) {
-        let corr = 0, normA = 0, normB = 0;
-        for (let i = 0; i < buf.length - lag; i++) {
-          const a = buf[i], b = buf[i + lag];
-          corr += a * b; normA += a * a; normB += b * b;
+        if (cmndf[lag] < threshold) {
+          while (lag + 1 <= maxLag && cmndf[lag + 1] < cmndf[lag]) {
+            lag++;
+          }
+          bestLag = lag;
+          break;
         }
-        const normalized = corr / (Math.sqrt(normA * normB) || 1);
-        corrArr[lag] = normalized;
-        if (normalized > bestCorr) { bestCorr = normalized; bestLag = lag; }
       }
-      if (bestLag <= minLag || bestCorr < 0.92) return null;
-      const y1 = corrArr[bestLag - 1] ?? bestCorr, y2 = corrArr[bestLag] ?? bestCorr, y3 = corrArr[bestLag + 1] ?? bestCorr;
+
+      if (bestLag === -1) {
+        let minVal = 0.28;
+        for (let lag = minLag; lag <= maxLag; lag++) {
+          if (cmndf[lag] < minVal && cmndf[lag] <= cmndf[lag - 1] && cmndf[lag] <= cmndf[lag + 1]) {
+            minVal = cmndf[lag];
+            bestLag = lag;
+          }
+        }
+      }
+
+      if (bestLag <= minLag) return null;
+
+      const y1 = cmndf[bestLag - 1] ?? cmndf[bestLag];
+      const y2 = cmndf[bestLag];
+      const y3 = cmndf[bestLag + 1] ?? cmndf[bestLag];
       const denom = 2 * (y1 - 2 * y2 + y3);
       const delta = denom !== 0 ? Math.max(-0.5, Math.min(0.5, (y1 - y3) / denom)) : 0;
       return sampleRate / (bestLag + delta);
+    }
+
+    function medianOf(arr) {
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 
     function updateTunerUI() {
@@ -1098,29 +1153,41 @@
       ctx.restore();
     }
 
+    let silentFrames = 0;
+
     function tunerLoop() {
       if (!state.micActive || !analyser || !timeBuffer || !audioCtx) return;
       analyser.getFloatTimeDomainData(timeBuffer);
-      const rawFreq = detectPitchAutocorrelation(timeBuffer, audioCtx.sampleRate);
+      const rawFreq = detectPitchYin(timeBuffer, audioCtx.sampleRate);
 
-      if (rawFreq && rawFreq >= 55 && rawFreq <= 1200) {
-        smoothedFreq = smoothedFreq === null ? rawFreq : smoothedFreq + (rawFreq - smoothedFreq) * 0.25;
+      if (rawFreq && rawFreq >= 55 && rawFreq <= 1100) {
+        silentFrames = 0;
+        freqHistory.push(rawFreq);
+        if (freqHistory.length > 5) freqHistory.shift();
+        const stableRaw = medianOf(freqHistory);
+
+        smoothedFreq = smoothedFreq === null ? stableRaw : smoothedFreq + (stableRaw - smoothedFreq) * 0.18;
         const nearestMidi = findTargetMidiForFreq(smoothedFreq);
+
         if (nearestMidi === candidateNoteMidi) candidateCount++;
         else { candidateNoteMidi = nearestMidi; candidateCount = 1; }
-        if (candidateCount >= 4) lockedMidi = nearestMidi;
+        if (candidateCount >= 6) lockedMidi = nearestMidi;
 
         const activeMidi = lockedMidi ?? nearestMidi;
         const targetF = midiToFreq(activeMidi, state.a4);
         const rawCents = Math.max(-50, Math.min(50, 1200 * Math.log2(smoothedFreq / targetF)));
-        smoothedCents += (rawCents - smoothedCents) * 0.2;
+        smoothedCents += (rawCents - smoothedCents) * 0.15;
         const names = formatNote(activeMidi);
         state.pitch = { freq: smoothedFreq, noteFr: names.fr, noteEn: names.en, cents: smoothedCents, targetFreq: targetF };
-        buildStringTones(activeMidi);
+        updateTargetStringHighlight(activeMidi);
       } else {
-        candidateNoteMidi = null; candidateCount = 0; lockedMidi = null; smoothedFreq = null; smoothedCents *= 0.65;
-        state.pitch = { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null };
-        buildStringTones(null);
+        silentFrames++;
+        if (silentFrames > 8) {
+          freqHistory.length = 0;
+          candidateNoteMidi = null; candidateCount = 0; lockedMidi = null; smoothedFreq = null; smoothedCents *= 0.65;
+          state.pitch = { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null };
+          updateTargetStringHighlight(null);
+        }
       }
       updateTunerUI();
       rafId = requestAnimationFrame(tunerLoop);
@@ -1132,10 +1199,24 @@
         if (!ctx || !navigator.mediaDevices?.getUserMedia) { showMicHelpModal(); return; }
         micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
         micSource = ctx.createMediaStreamSource(micStream);
+
+        // Filtrage passe-bande pour isoler les cordes et atténuer les bruits graves / harmoniques hautes
+        micHighPass = ctx.createBiquadFilter();
+        micHighPass.type = "highpass";
+        micHighPass.frequency.value = 65;
+
+        micLowPass = ctx.createBiquadFilter();
+        micLowPass.type = "lowpass";
+        micLowPass.frequency.value = 1000;
+
         analyser = ctx.createAnalyser();
         analyser.fftSize = 4096;
         timeBuffer = new Float32Array(analyser.fftSize);
-        micSource.connect(analyser);
+
+        micSource.connect(micHighPass);
+        micHighPass.connect(micLowPass);
+        micLowPass.connect(analyser);
+
         state.micActive = true;
         dom.micToggleBtn.textContent = "⏹ Stop";
         dom.micToggleBtn.classList.add("listening");
@@ -1152,11 +1233,14 @@
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
       if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
+      if (micHighPass) { try { micHighPass.disconnect(); } catch (_) {} micHighPass = null; }
+      if (micLowPass) { try { micLowPass.disconnect(); } catch (_) {} micLowPass = null; }
+      freqHistory.length = 0;
       dom.micToggleBtn.textContent = "🎙️ Micro";
       dom.micToggleBtn.classList.remove("listening");
       dom.statusLine.textContent = "Micro inactif.";
       state.pitch = { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null };
-      buildStringTones(null);
+      updateTargetStringHighlight(null);
       updateTunerUI();
     }
     dom.micToggleBtn.addEventListener("click", () => (state.micActive ? stopMicrophone() : startMicrophone()));
@@ -1379,7 +1463,7 @@
       });
     }
 
-    buildStringTones(null);
+    buildStringTones();
     buildPianoKeyboard();
     drawGauge();
     requestAnimationFrame(() => scrollToMidi(ALTO_A4_MIDI, true));
