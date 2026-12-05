@@ -728,7 +728,7 @@
       tenor_banjo_gdae: {
         label: "Banjo ténor GDAE",
         strings: [
-          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
+          { label: "G3", midi: 55 }, { label: "D4", midi: 62 }, { label: "A4", midi: 69 }, { label: "E5", midi: 76 }
         ]
       },
       violin_gdae: {
@@ -927,7 +927,15 @@
 
     function stopRefTone() {
       if (refOscNodes) {
-        try { refOscNodes.osc.stop(); refOscNodes.osc.disconnect(); refOscNodes.gain.disconnect(); } catch (_) {}
+        const { osc, gain, ctx } = refOscNodes;
+        try {
+          const t = ctx ? ctx.currentTime : 0;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.00001, t, 0.015);
+          setTimeout(() => {
+            try { osc.stop(); osc.disconnect(); gain.disconnect(); } catch (_) {}
+          }, 70);
+        } catch (_) {}
         refOscNodes = null;
       }
       state.refPlayingMidi = null;
@@ -939,14 +947,15 @@
       stopRefTone();
       const ctx = ensureAudioContext();
       if (!ctx) return;
+      const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(midiToFreq(midi, state.a4), ctx.currentTime);
-      gain.gain.setValueAtTime(0.001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.025);
-      osc.connect(gain); gain.connect(ctx.destination); osc.start();
-      refOscNodes = { osc, gain };
+      osc.frequency.setValueAtTime(midiToFreq(midi, state.a4), now);
+      gain.gain.setValueAtTime(0.00001, now);
+      gain.gain.setTargetAtTime(0.18, now, 0.012);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(now);
+      refOscNodes = { osc, gain, ctx };
       state.refPlayingMidi = midi;
       btnEl.classList.add("playing");
     }
@@ -1151,7 +1160,7 @@
       const preset = state.instrument.replace("local:", "");
       const nodes = [];
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.setValueAtTime(0.00001, now);
       const addOsc = (type, mult, level, detune = 0) => {
         const osc = ctx.createOscillator(), g = ctx.createGain();
         osc.type = type; osc.frequency.setValueAtTime(freq * mult, now);
@@ -1160,20 +1169,36 @@
         osc.connect(g); g.connect(gain); osc.start(now);
         nodes.push(osc, g);
       };
-      if (preset === "organ") { addOsc("sine", 1, 0.55); addOsc("sine", 2, 0.35); addOsc("sine", 3, 0.15); gain.gain.exponentialRampToValueAtTime(0.24, now + 0.015); }
-      else if (preset === "pluck") { addOsc("sawtooth", 1, 0.45); addOsc("triangle", 2, 0.25); gain.gain.exponentialRampToValueAtTime(0.26, now + 0.006); gain.gain.exponentialRampToValueAtTime(0.08, now + 0.45); }
-      else if (preset === "warm") { addOsc("sine", 1, 0.5); addOsc("triangle", 1, 0.28, -5); addOsc("triangle", 1, 0.28, 5); gain.gain.exponentialRampToValueAtTime(0.2, now + 0.09); }
-      else { addOsc("triangle", 1, 0.65); addOsc("sine", 2, 0.22); gain.gain.exponentialRampToValueAtTime(0.25, now + 0.012); gain.gain.exponentialRampToValueAtTime(0.14, now + 0.35); }
+      if (preset === "organ") {
+        addOsc("sine", 1, 0.55); addOsc("sine", 2, 0.35); addOsc("sine", 3, 0.15);
+        gain.gain.setTargetAtTime(0.22, now, 0.015);
+      } else if (preset === "pluck") {
+        addOsc("sawtooth", 1, 0.42); addOsc("triangle", 2, 0.24);
+        gain.gain.setTargetAtTime(0.24, now, 0.008);
+        gain.gain.setTargetAtTime(0.07, now + 0.04, 0.18);
+      } else if (preset === "warm") {
+        addOsc("sine", 1, 0.5); addOsc("triangle", 1, 0.26, -5); addOsc("triangle", 1, 0.26, 5);
+        gain.gain.setTargetAtTime(0.19, now, 0.045);
+      } else {
+        addOsc("triangle", 1, 0.62); addOsc("sine", 2, 0.2);
+        gain.gain.setTargetAtTime(0.23, now, 0.012);
+        gain.gain.setTargetAtTime(0.13, now + 0.03, 0.15);
+      }
       gain.connect(ctx.destination); nodes.push(gain);
 
       return (immediate = false) => {
-        const t = ctx.currentTime, rel = immediate ? 0.015 : 0.07;
+        const t = ctx.currentTime, tau = immediate ? 0.012 : 0.025, cleanupMs = immediate ? 60 : 120;
         try {
           gain.gain.cancelScheduledValues(t);
-          gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t + rel);
-          nodes.forEach((n) => { if (typeof n.stop === "function") n.stop(t + rel + 0.02); });
-          setTimeout(() => nodes.forEach((n) => { try { n.disconnect(); } catch (_) {} }), Math.ceil((rel + 0.04) * 1000));
+          gain.gain.setTargetAtTime(0.00001, t, tau);
+          setTimeout(() => {
+            nodes.forEach((n) => {
+              try {
+                if (typeof n.stop === "function") n.stop();
+                n.disconnect();
+              } catch (_) {}
+            });
+          }, cleanupMs);
         } catch (_) {}
       };
     }
@@ -1222,11 +1247,18 @@
         if (cached) {
           const src = ctx.createBufferSource(), gain = ctx.createGain();
           src.buffer = cached; src.playbackRate.setValueAtTime(state.a4 / 440, now);
-          gain.gain.setValueAtTime(0.85, now);
+          gain.gain.setValueAtTime(0.00001, now);
+          gain.gain.setTargetAtTime(0.85, now, 0.008);
           src.connect(gain); gain.connect(ctx.destination); src.start(now);
           state.activeVoices.set(midi, { stop: (imm = false) => {
-            const t = ctx.currentTime, rel = imm ? 0.015 : 0.08;
-            try { gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t); gain.gain.exponentialRampToValueAtTime(0.0001, t + rel); src.stop(t + rel + 0.02); } catch (_) {}
+            const t = ctx.currentTime, tau = imm ? 0.012 : 0.025, cleanupMs = imm ? 60 : 120;
+            try {
+              gain.gain.cancelScheduledValues(t);
+              gain.gain.setTargetAtTime(0.00001, t, tau);
+              setTimeout(() => {
+                try { src.stop(); src.disconnect(); gain.disconnect(); } catch (_) {}
+              }, cleanupMs);
+            } catch (_) {}
           }});
           setKeyPressedVisual(midi, true); updateActiveNoteLabel();
           return;
