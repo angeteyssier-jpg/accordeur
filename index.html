@@ -67,7 +67,6 @@
       overflow: hidden;
     }
 
-    /* Barre supérieure compacte */
     .topbar {
       display: flex;
       align-items: center;
@@ -148,6 +147,15 @@
       max-width: 112px;
     }
 
+    select.tuning-select {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 9px;
+      background: var(--surface-3);
+    }
+
     .mini-btn {
       padding: 5px 8px;
       font-size: 0.75rem;
@@ -162,7 +170,6 @@
       color: #bae6fd;
     }
 
-    /* Vues */
     .view {
       display: none;
       flex: 1;
@@ -176,7 +183,6 @@
       display: flex;
     }
 
-    /* Accordeur */
     .tuner-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -188,11 +194,8 @@
 
     @media (orientation: landscape) {
       .tuner-grid {
-        grid-template-columns: 1.2fr 0.8fr;
+        grid-template-columns: 1.15fr 0.85fr;
         grid-template-rows: 1fr;
-      }
-      :root {
-        --white-key-w: 42px;
       }
     }
 
@@ -252,7 +255,7 @@
     canvas.gauge {
       width: 100%;
       flex: 1;
-      min-height: 95px;
+      min-height: 85px;
       display: block;
       border-radius: 10px;
       background: var(--surface-3);
@@ -293,7 +296,7 @@
     .mic-btn.listening { background: linear-gradient(135deg, #ef4444, #b91c1c); }
 
     .status-line {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       color: var(--muted);
       margin: 2px 0 0 0;
       white-space: nowrap;
@@ -301,23 +304,27 @@
       text-overflow: ellipsis;
     }
 
-    .ref-tones {
+    .string-tones {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
       gap: 4px;
     }
 
     .tone-btn {
-      padding: 5px 4px;
+      padding: 6px 4px;
       font-size: 0.72rem;
       font-weight: 700;
       border-radius: 8px;
       background: var(--surface-3);
     }
 
+    .tone-btn.target {
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #86efac;
+    }
+
     .tone-btn.playing { background: var(--accent); color: #051324; border-color: var(--accent); }
 
-    /* Piano compact */
     .piano-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -489,7 +496,6 @@
       background: var(--surface-3);
     }
 
-    /* Modale */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -590,9 +596,20 @@
             <p id="statusLine" class="status-line">Micro inactif.</p>
           </div>
 
-          <div>
-            <div style="font-size:0.74rem;color:var(--muted);margin-bottom:4px;">Références</div>
-            <div id="refTones" class="ref-tones"></div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            <select id="tuningSelect" class="tuning-select" aria-label="Instrument et accordage">
+              <option value="chromatic" selected>Chromatique (toutes notes)</option>
+              <option value="guitar_eadgbe">Guitare 6c — EADGBE</option>
+              <option value="guitar_dadgad">Guitare 6c — DADGAD</option>
+              <option value="guitar_dgdgbd">Guitare 6c — DGDGBD</option>
+              <option value="guitar_5c_cgdae">Guitare 5c (grave Do) — CGDAE</option>
+              <option value="tenor_banjo_gdae">Banjo ténor — GDAE</option>
+              <option value="violin_gdae">Violon — GDAE</option>
+              <option value="bass_4c_eadg">Basse 4c — EADG</option>
+              <option value="bass_5c_beadg">Basse 5c — BEADG</option>
+              <option value="bouzouki_gdae">Bouzouki — GDAE</option>
+            </select>
+            <div id="stringTones" class="string-tones"></div>
           </div>
         </section>
       </div>
@@ -605,6 +622,8 @@
           <button id="octDownBtn" class="mini-btn">◀ Oct</button>
           <button id="centerAltoBtn" class="mini-btn accent">🎯 La4</button>
           <button id="octUpBtn" class="mini-btn">Oct ▶</button>
+          <button id="zoomOutBtn" class="mini-btn" title="Réduire touches">🔍−</button>
+          <button id="zoomInBtn" class="mini-btn" title="Agrandir touches">🔍+</button>
           <select id="instrumentSelect" class="compact-select" aria-label="Son du piano">
             <optgroup label="Hors ligne">
               <option value="local:piano" selected>Piano (local)</option>
@@ -669,12 +688,84 @@
     const ALTO_A4_MIDI = 69;
     const SOUNDFONT_BASE = "https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/";
 
+    const TUNINGS = {
+      chromatic: {
+        label: "Chromatique",
+        strings: [
+          { label: "Mi2", midi: 40 }, { label: "La2", midi: 45 }, { label: "Ré3", midi: 50 },
+          { label: "Sol3", midi: 55 }, { label: "Si3", midi: 59 }, { label: "Mi4", midi: 64 },
+          { label: "La4", midi: 69 }, { label: "Do5", midi: 72 }
+        ]
+      },
+      guitar_eadgbe: {
+        label: "Guitare 6c EADGBE",
+        strings: [
+          { label: "E2", midi: 40 }, { label: "A2", midi: 45 }, { label: "D3", midi: 50 },
+          { label: "G3", midi: 55 }, { label: "B3", midi: 59 }, { label: "E4", midi: 64 }
+        ]
+      },
+      guitar_dadgad: {
+        label: "Guitare 6c DADGAD",
+        strings: [
+          { label: "D2", midi: 38 }, { label: "A2", midi: 45 }, { label: "D3", midi: 50 },
+          { label: "G3", midi: 55 }, { label: "A3", midi: 57 }, { label: "D4", midi: 62 }
+        ]
+      },
+      guitar_dgdgbd: {
+        label: "Guitare 6c DGDGBD",
+        strings: [
+          { label: "D2", midi: 38 }, { label: "G2", midi: 43 }, { label: "D3", midi: 50 },
+          { label: "G3", midi: 55 }, { label: "B3", midi: 59 }, { label: "D4", midi: 62 }
+        ]
+      },
+      guitar_5c_cgdae: {
+        label: "Guitare 5c CGDAE",
+        strings: [
+          { label: "C2", midi: 36 }, { label: "G2", midi: 43 }, { label: "D3", midi: 50 },
+          { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
+        ]
+      },
+      tenor_banjo_gdae: {
+        label: "Banjo ténor GDAE",
+        strings: [
+          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
+        ]
+      },
+      violin_gdae: {
+        label: "Violon GDAE",
+        strings: [
+          { label: "G3", midi: 55 }, { label: "D4", midi: 62 }, { label: "A4", midi: 69 }, { label: "E5", midi: 76 }
+        ]
+      },
+      bass_4c_eadg: {
+        label: "Basse 4c EADG",
+        strings: [
+          { label: "E1", midi: 28 }, { label: "A1", midi: 33 }, { label: "D2", midi: 38 }, { label: "G2", midi: 43 }
+        ]
+      },
+      bass_5c_beadg: {
+        label: "Basse 5c BEADG",
+        strings: [
+          { label: "B0", midi: 23 }, { label: "E1", midi: 28 }, { label: "A1", midi: 33 },
+          { label: "D2", midi: 38 }, { label: "G2", midi: 43 }
+        ]
+      },
+      bouzouki_gdae: {
+        label: "Bouzouki GDAE",
+        strings: [
+          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
+        ]
+      }
+    };
+
     const state = {
       tab: "tuner",
       a4: 440,
       micActive: false,
       sustain: false,
+      tuningKey: "chromatic",
       instrument: "local:piano",
+      keyWidth: 46,
       pitch: { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null },
       refPlayingMidi: null,
       sustainedMidis: new Set(),
@@ -706,10 +797,13 @@
       centsDetail: document.getElementById("centsDetail"),
       micToggleBtn: document.getElementById("micToggleBtn"),
       statusLine: document.getElementById("statusLine"),
-      refTones: document.getElementById("refTones"),
+      tuningSelect: document.getElementById("tuningSelect"),
+      stringTones: document.getElementById("stringTones"),
       octDownBtn: document.getElementById("octDownBtn"),
       centerAltoBtn: document.getElementById("centerAltoBtn"),
       octUpBtn: document.getElementById("octUpBtn"),
+      zoomOutBtn: document.getElementById("zoomOutBtn"),
+      zoomInBtn: document.getElementById("zoomInBtn"),
       instrumentSelect: document.getElementById("instrumentSelect"),
       activeNoteLabel: document.getElementById("activeNoteLabel"),
       sustainBtn: document.getElementById("sustainBtn"),
@@ -772,9 +866,7 @@
       const clamped = Math.max(415, Math.min(466, Math.round(val)));
       state.a4 = clamped;
       dom.a4Value.textContent = `${clamped} Hz`;
-      if ([432, 440, 442, 444].includes(clamped)) {
-        dom.presetSelect.value = String(clamped);
-      }
+      if ([432, 440, 442, 444].includes(clamped)) dom.presetSelect.value = String(clamped);
       if (state.refPlayingMidi !== null) stopRefTone();
     }
 
@@ -833,18 +925,13 @@
       );
     });
 
-    const REF_NOTES = [
-      { label: "Mi2", midi: 40 }, { label: "La2", midi: 45 }, { label: "Ré3", midi: 50 }, { label: "Sol3", midi: 55 },
-      { label: "Si3", midi: 59 }, { label: "Mi4", midi: 64 }, { label: "La4", midi: 69 }, { label: "Do5", midi: 72 }
-    ];
-
     function stopRefTone() {
       if (refOscNodes) {
         try { refOscNodes.osc.stop(); refOscNodes.osc.disconnect(); refOscNodes.gain.disconnect(); } catch (_) {}
         refOscNodes = null;
       }
       state.refPlayingMidi = null;
-      dom.refTones.querySelectorAll(".tone-btn").forEach((b) => b.classList.remove("playing"));
+      dom.stringTones.querySelectorAll(".tone-btn").forEach((b) => b.classList.remove("playing"));
     }
 
     function toggleRefTone(midi, btnEl) {
@@ -864,15 +951,41 @@
       btnEl.classList.add("playing");
     }
 
-    function buildRefTones() {
-      dom.refTones.innerHTML = "";
-      REF_NOTES.forEach((item) => {
+    function buildStringTones(highlightMidi = null) {
+      const tuning = TUNINGS[state.tuningKey] || TUNINGS.chromatic;
+      dom.stringTones.innerHTML = "";
+      tuning.strings.forEach((s) => {
         const btn = document.createElement("button");
-        btn.className = "tone-btn";
-        btn.textContent = item.label;
-        btn.addEventListener("click", () => toggleRefTone(item.midi, btn));
-        dom.refTones.appendChild(btn);
+        btn.className = "tone-btn" + (highlightMidi === s.midi ? " target" : "");
+        btn.textContent = s.label;
+        btn.title = `${s.label} (${midiToFreq(s.midi, state.a4).toFixed(1)} Hz)`;
+        btn.addEventListener("click", () => toggleRefTone(s.midi, btn));
+        dom.stringTones.appendChild(btn);
       });
+    }
+
+    dom.tuningSelect.addEventListener("change", () => {
+      state.tuningKey = dom.tuningSelect.value;
+      stopRefTone();
+      buildStringTones(null);
+    });
+
+    function findTargetMidiForFreq(freq) {
+      const tuning = TUNINGS[state.tuningKey];
+      if (!tuning || state.tuningKey === "chromatic") {
+        return Math.round(freqToMidiFloat(freq, state.a4));
+      }
+      let best = tuning.strings[0].midi;
+      let bestDist = Infinity;
+      for (const s of tuning.strings) {
+        const targetF = midiToFreq(s.midi, state.a4);
+        const dist = Math.abs(1200 * Math.log2(freq / targetF));
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = s.midi;
+        }
+      }
+      return best;
     }
 
     function detectPitchAutocorrelation(buf, sampleRate) {
@@ -882,7 +995,7 @@
       if (rms < 0.025) return null;
 
       const minLag = Math.floor(sampleRate / 1200);
-      const maxLag = Math.min(buf.length - 2, Math.floor(sampleRate / 65));
+      const maxLag = Math.min(buf.length - 2, Math.floor(sampleRate / 55));
       const corrArr = new Float32Array(maxLag + 2);
       let bestLag = -1, bestCorr = 0;
 
@@ -974,22 +1087,24 @@
       analyser.getFloatTimeDomainData(timeBuffer);
       const rawFreq = detectPitchAutocorrelation(timeBuffer, audioCtx.sampleRate);
 
-      if (rawFreq && rawFreq >= 65 && rawFreq <= 1200) {
+      if (rawFreq && rawFreq >= 55 && rawFreq <= 1200) {
         smoothedFreq = smoothedFreq === null ? rawFreq : smoothedFreq + (rawFreq - smoothedFreq) * 0.25;
-        const midiFloat = freqToMidiFloat(smoothedFreq, state.a4);
-        const nearestMidi = Math.round(midiFloat);
+        const nearestMidi = findTargetMidiForFreq(smoothedFreq);
         if (nearestMidi === candidateNoteMidi) candidateCount++;
         else { candidateNoteMidi = nearestMidi; candidateCount = 1; }
         if (candidateCount >= 4) lockedMidi = nearestMidi;
 
         const activeMidi = lockedMidi ?? nearestMidi;
-        const rawCents = Math.max(-50, Math.min(50, (midiFloat - activeMidi) * 100));
+        const targetF = midiToFreq(activeMidi, state.a4);
+        const rawCents = Math.max(-50, Math.min(50, 1200 * Math.log2(smoothedFreq / targetF)));
         smoothedCents += (rawCents - smoothedCents) * 0.2;
         const names = formatNote(activeMidi);
-        state.pitch = { freq: smoothedFreq, noteFr: names.fr, noteEn: names.en, cents: smoothedCents, targetFreq: midiToFreq(activeMidi, state.a4) };
+        state.pitch = { freq: smoothedFreq, noteFr: names.fr, noteEn: names.en, cents: smoothedCents, targetFreq: targetF };
+        buildStringTones(activeMidi);
       } else {
         candidateNoteMidi = null; candidateCount = 0; lockedMidi = null; smoothedFreq = null; smoothedCents *= 0.65;
         state.pitch = { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null };
+        buildStringTones(null);
       }
       updateTunerUI();
       rafId = requestAnimationFrame(tunerLoop);
@@ -1025,6 +1140,7 @@
       dom.micToggleBtn.classList.remove("listening");
       dom.statusLine.textContent = "Micro inactif.";
       state.pitch = { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null };
+      buildStringTones(null);
       updateTunerUI();
     }
     dom.micToggleBtn.addEventListener("click", () => (state.micActive ? stopMicrophone() : startMicrophone()));
@@ -1077,7 +1193,7 @@
       finally { state.sampleLoading.delete(key); }
     }
 
-    function getWhiteKeyWidth() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--white-key-w")) || 46; }
+    function getWhiteKeyWidth() { return state.keyWidth; }
     function setKeyPressedVisual(midi, pressed) { dom.pianoKeys.querySelector(`[data-midi="${midi}"]`)?.classList.toggle("pressed", pressed); }
     function updateActiveNoteLabel() {
       const keys = Array.from(state.activeVoices.keys());
@@ -1139,6 +1255,8 @@
     function buildPianoKeyboard() {
       dom.pianoKeys.innerHTML = ""; dom.octaveMarks.innerHTML = "";
       const whiteW = getWhiteKeyWidth();
+      document.documentElement.style.setProperty("--white-key-w", `${whiteW}px`);
+
       let whiteIndex = 0; const whiteOffsets = new Map();
       for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
         if (!IS_SHARP[((midi % 12) + 12) % 12]) { whiteOffsets.set(midi, whiteIndex * whiteW); whiteIndex++; }
@@ -1150,7 +1268,7 @@
         if (!IS_SHARP[pc]) {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "white-key" + (midi === ALTO_A4_MIDI ? " alto-a4" : "");
+          btn.className = "white-key" + (midi === ALTO_A4_MIDI ? " alto-a4" : "") + (state.activeVoices.has(midi) ? " pressed" : "");
           btn.dataset.midi = String(midi);
           btn.innerHTML = `<span>${names.fr}</span><span class="key-sub">${names.en}</span>` + (midi === ALTO_A4_MIDI ? `<span class="alto-tag">ALTI</span>` : "");
           btn.addEventListener("pointerdown", (e) => { e.preventDefault(); handlePianoKeyDown(midi, e.pointerId); });
@@ -1164,7 +1282,8 @@
         } else {
           const prevX = whiteOffsets.get(midi - 1) ?? 0, blackW = whiteW * 0.62;
           const btn = document.createElement("button");
-          btn.type = "button"; btn.className = "black-key";
+          btn.type = "button";
+          btn.className = "black-key" + (state.activeVoices.has(midi) ? " pressed" : "");
           btn.style.left = `${prevX + whiteW - blackW / 2}px`;
           btn.dataset.midi = String(midi); btn.textContent = names.en;
           btn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); handlePianoKeyDown(midi, e.pointerId); });
@@ -1172,6 +1291,20 @@
         }
       }
     }
+
+    function setKeyZoom(delta) {
+      state.keyWidth = Math.max(32, Math.min(76, state.keyWidth + delta));
+      const centerX = dom.pianoScroll.scrollLeft + dom.pianoScroll.clientWidth / 2;
+      const ratio = dom.pianoScroll.scrollWidth > 0 ? centerX / dom.pianoScroll.scrollWidth : 0.5;
+      buildPianoKeyboard();
+      requestAnimationFrame(() => {
+        dom.pianoScroll.scrollLeft = Math.max(0, ratio * dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth / 2);
+        syncScrubberToScroll();
+      });
+    }
+
+    dom.zoomOutBtn.addEventListener("click", () => setKeyZoom(-6));
+    dom.zoomInBtn.addEventListener("click", () => setKeyZoom(6));
 
     window.addEventListener("pointerup", (e) => handlePianoPointerUp(e.pointerId));
     window.addEventListener("pointercancel", (e) => handlePianoPointerUp(e.pointerId));
@@ -1212,7 +1345,13 @@
     });
     dom.stopAllBtn.addEventListener("click", () => stopAllPianoVoices(true));
 
-    buildRefTones();
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    buildStringTones(null);
     buildPianoKeyboard();
     drawGauge();
     requestAnimationFrame(() => scrollToMidi(ALTO_A4_MIDI, true));
