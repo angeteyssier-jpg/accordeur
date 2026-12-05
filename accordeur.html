@@ -42,14 +42,17 @@
       overscroll-behavior: none;
     }
 
-    button {
+    button, select {
       font: inherit;
       color: inherit;
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 12px;
-      cursor: pointer;
       transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button {
+      cursor: pointer;
     }
 
     button:active {
@@ -59,6 +62,16 @@
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+    }
+
+    select.instrument-select {
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 10px;
+      background: var(--surface-3);
+      max-width: 220px;
+      cursor: pointer;
     }
 
     .app {
@@ -706,9 +719,23 @@
           <button id="octDownBtn" class="small-btn">◀ Oct −</button>
           <button id="centerAltoBtn" class="small-btn accent">🎯 La4 (Alti)</button>
           <button id="octUpBtn" class="small-btn">Oct + ▶</button>
+          <select id="instrumentSelect" class="instrument-select" aria-label="Choix du son">
+            <optgroup label="Hors ligne (intégré)">
+              <option value="local:piano" selected>🎹 Piano (local)</option>
+              <option value="local:organ">🎛️ Orgue (local)</option>
+              <option value="local:pluck">🎸 Pincé / Clavecin (local)</option>
+              <option value="local:warm">🌊 Nappe douce (local)</option>
+            </optgroup>
+            <optgroup label="Avec connexion (échantillons légers)">
+              <option value="online:acoustic_grand_piano">🎼 Grand piano (réseau)</option>
+              <option value="online:viola">🎻 Alto (réseau)</option>
+              <option value="online:acoustic_guitar_nylon">🪕 Guitare nylon (réseau)</option>
+            </optgroup>
+          </select>
         </div>
 
         <div class="piano-controls-right">
+          <span id="soundModeStatus" style="font-size:0.78rem;color:var(--muted);">Son : local</span>
           <span id="activeNoteLabel" style="font-size:0.84rem;color:var(--muted);margin-right:4px;">Note : --</span>
           <button id="sustainBtn" class="small-btn toggle-btn">🦶 Sustain : OFF</button>
           <button id="stopAllBtn" class="small-btn danger-btn">⏹ Stop</button>
@@ -755,18 +782,22 @@
     const MIDI_MIN = 24; // C1
     const MIDI_MAX = 108; // C8
     const ALTO_A4_MIDI = 69; // La4 (corde La de l'alto / diapason)
+    const SOUNDFONT_BASE = "https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/";
 
     const state = {
       tab: "tuner",
       a4: 440,
       micActive: false,
       sustain: false,
+      instrument: "local:piano",
       pitch: { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null, status: "idle" },
       refPlayingMidi: null,
       sustainedMidis: new Set(),
       activeVoices: new Map(), // midi -> { stopFn }
       pointerToMidi: new Map(), // pointerId -> midi
-      deferredInstallPrompt: null
+      deferredInstallPrompt: null,
+      sampleCache: new Map(), // "inst:midi" -> AudioBuffer
+      sampleLoading: new Set() // "inst:midi"
     };
 
     const dom = {
@@ -794,6 +825,8 @@
       octDownBtn: document.getElementById("octDownBtn"),
       centerAltoBtn: document.getElementById("centerAltoBtn"),
       octUpBtn: document.getElementById("octUpBtn"),
+      instrumentSelect: document.getElementById("instrumentSelect"),
+      soundModeStatus: document.getElementById("soundModeStatus"),
       activeNoteLabel: document.getElementById("activeNoteLabel"),
       sustainBtn: document.getElementById("sustainBtn"),
       stopAllBtn: document.getElementById("stopAllBtn"),
@@ -847,6 +880,13 @@
       };
     }
 
+    function midiToSoundfontNote(midi) {
+      const pc = ((midi % 12) + 12) % 12;
+      const octave = Math.floor(midi / 12) - 1;
+      const name = NOTE_NAMES_EN[pc].replace("#", "s");
+      return `${name}${octave}`;
+    }
+
     /* Onglets */
     function switchTab(tabName) {
       state.tab = tabName;
@@ -862,7 +902,9 @@
         drawGauge();
       } else {
         requestAnimationFrame(() => {
-          syncScrubberToScroll();
+          requestAnimationFrame(() => {
+            scrollToMidi(ALTO_A4_MIDI, true);
+          });
         });
       }
     }
@@ -1118,7 +1160,6 @@
       const cy = h - 22;
       const radius = Math.min(w * 0.42, h - 36);
 
-      // Arc de fond (-50 à +50 cents)
       const startAngle = Math.PI * 1.15;
       const endAngle = Math.PI * 1.85;
 
@@ -1129,7 +1170,6 @@
       ctx.arc(cx, cy, radius, startAngle, endAngle);
       ctx.stroke();
 
-      // Zone juste au centre
       const goodSpan = (endAngle - startAngle) * 0.08;
       const midAngle = (startAngle + endAngle) / 2;
       ctx.strokeStyle = "rgba(34, 197, 94, 0.35)";
@@ -1137,7 +1177,6 @@
       ctx.arc(cx, cy, radius, midAngle - goodSpan, midAngle + goodSpan);
       ctx.stroke();
 
-      // Graduations
       for (let c = -50; c <= 50; c += 10) {
         const t = (c + 50) / 100;
         const ang = startAngle + t * (endAngle - startAngle);
@@ -1151,7 +1190,6 @@
         ctx.stroke();
       }
 
-      // Aiguille
       const clampedCents = state.pitch.freq ? Math.max(-50, Math.min(50, state.pitch.cents)) : 0;
       const needleAngle = startAngle + ((clampedCents + 50) / 100) * (endAngle - startAngle);
 
@@ -1275,6 +1313,104 @@
       else startMicrophone();
     });
 
+    /* Choix d'instrument (Synthèse locale hors ligne + Échantillons réseau optionnels) */
+    dom.instrumentSelect.addEventListener("change", () => {
+      state.instrument = dom.instrumentSelect.value;
+      if (state.instrument.startsWith("local:")) {
+        dom.soundModeStatus.textContent = "Son : local (hors ligne)";
+      } else {
+        dom.soundModeStatus.textContent = navigator.onLine
+          ? "Son : échantillon réseau (repli local auto)"
+          : "Hors ligne → repli local auto";
+      }
+    });
+
+    function createLocalVoice(ctx, midi, freq, now) {
+      const preset = state.instrument.replace("local:", "");
+      const nodes = [];
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+
+      const addOsc = (type, mult, level, detune = 0) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq * mult, now);
+        if (detune) osc.detune.setValueAtTime(detune, now);
+        g.gain.setValueAtTime(level, now);
+        osc.connect(g);
+        g.connect(gain);
+        osc.start(now);
+        nodes.push(osc, g);
+      };
+
+      if (preset === "organ") {
+        addOsc("sine", 1, 0.55);
+        addOsc("sine", 2, 0.35);
+        addOsc("sine", 3, 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.015);
+      } else if (preset === "pluck") {
+        addOsc("sawtooth", 1, 0.45);
+        addOsc("triangle", 2, 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.26, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + 0.45);
+      } else if (preset === "warm") {
+        addOsc("sine", 1, 0.5);
+        addOsc("triangle", 1, 0.28, -5);
+        addOsc("triangle", 1, 0.28, 5);
+        gain.gain.exponentialRampToValueAtTime(0.2, now + 0.09);
+      } else {
+        // local:piano
+        addOsc("triangle", 1, 0.65);
+        addOsc("sine", 2, 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.25, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + 0.35);
+      }
+
+      gain.connect(ctx.destination);
+      nodes.push(gain);
+
+      return (immediate = false) => {
+        const t = ctx.currentTime;
+        const releaseTime = immediate ? 0.015 : 0.07;
+        try {
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + releaseTime);
+          nodes.forEach((n) => {
+            if (typeof n.stop === "function") n.stop(t + releaseTime + 0.02);
+          });
+          setTimeout(() => {
+            nodes.forEach((n) => {
+              try { n.disconnect(); } catch (_) {}
+            });
+          }, Math.ceil((releaseTime + 0.04) * 1000));
+        } catch (_) {}
+      };
+    }
+
+    async function fetchSampleBuffer(ctx, instName, midi) {
+      const key = `${instName}:${midi}`;
+      if (state.sampleCache.has(key)) return state.sampleCache.get(key);
+      if (state.sampleLoading.has(key)) return null;
+      state.sampleLoading.add(key);
+
+      try {
+        const noteStr = midiToSoundfontNote(midi);
+        const url = `${SOUNDFONT_BASE}${instName}-mp3/${noteStr}.mp3`;
+        const resp = await fetch(url, { mode: "cors" });
+        if (!resp.ok) throw new Error("HTTP error");
+        const arrBuf = await resp.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arrBuf);
+        state.sampleCache.set(key, audioBuf);
+        return audioBuf;
+      } catch (_) {
+        return null;
+      } finally {
+        state.sampleLoading.delete(key);
+      }
+    }
+
     /* Piano & Synthèse */
     function getWhiteKeyWidth() {
       const val = getComputedStyle(document.documentElement).getPropertyValue("--white-key-w").trim();
@@ -1317,7 +1453,6 @@
       const ctx = ensureAudioContext();
       if (!ctx) return;
 
-      // Évite les doublons si la note sonne déjà
       if (state.activeVoices.has(midi)) {
         stopMidiVoice(midi, true);
       }
@@ -1325,60 +1460,69 @@
       const now = ctx.currentTime;
       const freq = midiToFreq(midi, state.a4);
 
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const gain = ctx.createGain();
+      if (state.instrument.startsWith("online:")) {
+        const instName = state.instrument.replace("online:", "");
+        const cacheKey = `${instName}:${midi}`;
+        const cached = state.sampleCache.get(cacheKey);
 
-      osc1.type = "triangle";
-      osc1.frequency.setValueAtTime(freq, now);
+        if (cached) {
+          const src = ctx.createBufferSource();
+          const gain = ctx.createGain();
+          src.buffer = cached;
+          // Ajustement fin si La4 diffère de 440 Hz
+          src.playbackRate.setValueAtTime(state.a4 / 440, now);
+          gain.gain.setValueAtTime(0.85, now);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+          dom.soundModeStatus.textContent = "Son : échantillon réseau";
 
-      osc2.type = "sine";
-      osc2.frequency.setValueAtTime(freq * 2, now);
-
-      const osc2Gain = ctx.createGain();
-      osc2Gain.gain.setValueAtTime(0.18, now);
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.24, now + 0.015);
-
-      osc1.connect(gain);
-      osc2.connect(osc2Gain);
-      osc2Gain.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc1.start(now);
-      osc2.start(now);
-
-      let stopped = false;
-      const stopFn = (immediate = false) => {
-        if (stopped) return;
-        stopped = true;
-        const t = ctx.currentTime;
-        const releaseTime = immediate ? 0.015 : 0.07;
-        try {
-          gain.gain.cancelScheduledValues(t);
-          gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t + releaseTime);
-          osc1.stop(t + releaseTime + 0.02);
-          osc2.stop(t + releaseTime + 0.02);
-          setTimeout(() => {
+          let stopped = false;
+          const stopFn = (immediate = false) => {
+            if (stopped) return;
+            stopped = true;
+            const t = ctx.currentTime;
+            const rel = immediate ? 0.015 : 0.08;
             try {
-              osc1.disconnect();
-              osc2.disconnect();
-              osc2Gain.disconnect();
-              gain.disconnect();
+              gain.gain.cancelScheduledValues(t);
+              gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
+              gain.gain.exponentialRampToValueAtTime(0.0001, t + rel);
+              src.stop(t + rel + 0.02);
+              setTimeout(() => {
+                try { src.disconnect(); gain.disconnect(); } catch (_) {}
+              }, Math.ceil((rel + 0.04) * 1000));
             } catch (_) {}
-          }, Math.ceil((releaseTime + 0.04) * 1000));
-        } catch (_) {}
-      };
+          };
 
+          state.activeVoices.set(midi, { stop: stopFn });
+          setKeyPressedVisual(midi, true);
+          updateActiveNoteLabel();
+          return;
+        }
+
+        // Déclenche le son local immédiatement sans latence, et précharge l'échantillon réseau
+        const fallbackStop = createLocalVoice(ctx, midi, freq, now);
+        state.activeVoices.set(midi, { stop: fallbackStop });
+        setKeyPressedVisual(midi, true);
+        updateActiveNoteLabel();
+
+        if (navigator.onLine) {
+          fetchSampleBuffer(ctx, instName, midi).then((buf) => {
+            if (buf) {
+              dom.soundModeStatus.textContent = "Son : échantillon prêt";
+            }
+          });
+        }
+        return;
+      }
+
+      const stopFn = createLocalVoice(ctx, midi, freq, now);
       state.activeVoices.set(midi, { stop: stopFn });
       setKeyPressedVisual(midi, true);
       updateActiveNoteLabel();
     }
 
     function handlePianoKeyDown(midi, pointerId) {
-      // En mode Sustain, recliquer sur une note déjà maintenue l'éteint
       if (state.sustain && state.sustainedMidis.has(midi)) {
         stopMidiVoice(midi, false);
         return;
@@ -1398,7 +1542,6 @@
       const midi = state.pointerToMidi.get(pointerId);
       state.pointerToMidi.delete(pointerId);
 
-      // Si Sustain est actif, la note reste maintenue jusqu'au prochain clic dessus ou sur Stop
       if (state.sustain && state.sustainedMidis.has(midi)) {
         return;
       }
@@ -1425,7 +1568,6 @@
 
       for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
         const pc = ((midi % 12) + 12) % 12;
-        const octave = Math.floor(midi / 12) - 1;
         const names = formatNote(midi);
 
         if (!IS_SHARP[pc]) {
@@ -1492,18 +1634,22 @@
     window.addEventListener("pointercancel", (e) => handlePianoPointerUp(e.pointerId));
     window.addEventListener("blur", () => stopAllPianoVoices(true));
 
-    /* Ascenseur & centrage sur le La4 (Alti) */
-    function getApproximateMidiForKey(midi) {
+    /* Ascenseur & centrage exact sur le La4 (Alti) */
+    function getKeyCenterX(midi) {
+      const keyEl = dom.pianoKeys.querySelector(`[data-midi="${midi}"]`);
+      if (keyEl) {
+        return keyEl.offsetLeft + keyEl.offsetWidth / 2;
+      }
       const whiteW = getWhiteKeyWidth();
       const whiteCountBefore = Math.max(0, Math.floor((midi - MIDI_MIN) * (7 / 12)));
-      return whiteCountBefore * whiteW;
+      return whiteCountBefore * whiteW + whiteW / 2;
     }
 
     function scrollToMidi(midi, center = true) {
       const maxScroll = Math.max(0, dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth);
       if (maxScroll <= 0) return;
-      const targetX = getApproximateMidiForKey(midi);
-      const desired = center ? targetX - dom.pianoScroll.clientWidth / 2 + getWhiteKeyWidth() / 2 : targetX;
+      const targetCenterX = getKeyCenterX(midi);
+      const desired = center ? targetCenterX - dom.pianoScroll.clientWidth / 2 : targetCenterX;
       dom.pianoScroll.scrollLeft = Math.max(0, Math.min(maxScroll, desired));
       syncScrubberToScroll();
     }
