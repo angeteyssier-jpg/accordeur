@@ -1,4 +1,4 @@
-const CACHE_NAME = "accordeur-piano-v1";
+const CACHE_NAME = "accordeur-piano-v1.01";
 const CORE_ASSETS = [
   "./",
   "./index.html",

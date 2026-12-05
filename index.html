@@ -306,16 +306,19 @@
 
     .string-tones {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
-      gap: 4px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 3px;
     }
 
     .tone-btn {
-      padding: 6px 4px;
-      font-size: 0.72rem;
+      padding: 5px 2px;
+      font-size: 0.68rem;
       font-weight: 700;
-      border-radius: 8px;
+      border-radius: 7px;
       background: var(--surface-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .tone-btn.target {
@@ -681,7 +684,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v1.00";
+    const APP_VERSION = "v1.01";
     const NOTE_NAMES_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     const NOTE_NAMES_FR = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
     const IS_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -966,6 +969,7 @@
     function buildStringTones(highlightMidi = null) {
       const tuning = TUNINGS[state.tuningKey] || TUNINGS.chromatic;
       dom.stringTones.innerHTML = "";
+      dom.stringTones.style.gridTemplateColumns = `repeat(${Math.max(1, tuning.strings.length)}, minmax(0, 1fr))`;
       tuning.strings.forEach((s) => {
         const btn = document.createElement("button");
         btn.className = "tone-btn" + (highlightMidi === s.midi ? " target" : "");
