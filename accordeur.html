@@ -1,2336 +1,1580 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Accordeur Chromatique & Piano Studio</title>
-    <style>
-        /* =====================================================================
-           1. RESET & VARIABLES DE THÈME (100% AUTONOME, AUCUN CDN EXTERNE)
-           ===================================================================== */
-        :root {
-            --bg-app: #0b1120;
-            --bg-panel: #131c31;
-            --bg-card: #19243d;
-            --bg-input: #090e1a;
-            --border-subtle: rgba(255, 255, 255, 0.11);
-            --border-strong: rgba(255, 255, 255, 0.22);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --text-dim: #64748b;
-            --accent-blue: #3b82f6;
-            --accent-blue-hover: #2563eb;
-            --accent-green: #10b981;
-            --accent-amber: #f59e0b;
-            --accent-red: #ef4444;
-            --radius-lg: 18px;
-            --radius-md: 12px;
-            --radius-sm: 8px;
-            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        }
-
-        *, *::before, *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        html, body {
-            width: 100%;
-            height: 100%;
-            height: 100dvh;
-            overflow: hidden;
-            background-color: var(--bg-app);
-            color: var(--text-main);
-            font-family: var(--font-sans);
-            font-size: 16px;
-            line-height: 1.4;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        body {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        /* Taille stricte par défaut sur tous les SVG pour empêcher tout débordement */
-        svg {
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-            display: inline-block;
-            vertical-align: middle;
-        }
-
-        button {
-            font-family: inherit;
-            border: none;
-            background: none;
-            color: inherit;
-            cursor: pointer;
-            transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-        }
-
-        button:active {
-            transform: scale(0.97);
-        }
-
-        /* =====================================================================
-           2. EN-TÊTE & NAVIGATION GLOBALE
-           ===================================================================== */
-        .app-header {
-            background: var(--bg-panel);
-            border-bottom: 1px solid var(--border-subtle);
-            padding: 8px 12px;
-            flex-shrink: 0;
-            z-index: 30;
-        }
-
-        .header-inner {
-            max-width: 1120px;
-            margin: 0 auto;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .nav-tabs {
-            display: flex;
-            background: var(--bg-input);
-            padding: 4px;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-subtle);
-            gap: 4px;
-        }
-
-        .tab-btn {
-            min-height: 40px;
-            padding: 0 14px;
-            border-radius: var(--radius-sm);
-            font-weight: 700;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            gap: 7px;
-        }
-
-        .tab-btn.active {
-            background: var(--accent-blue);
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
-        }
-
-        .header-tools {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn-help-pill {
-            min-height: 40px;
-            padding: 0 11px;
-            border-radius: var(--radius-md);
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            color: #93c5fd;
-            font-size: 0.8rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .btn-help-pill:hover {
-            background: var(--bg-card);
-            border-color: var(--accent-blue);
-        }
-
-        .a4-control-box {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            background: var(--bg-input);
-            padding: 4px 6px;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-subtle);
-        }
-
-        .a4-label {
-            font-size: 0.75rem;
-            font-weight: 700;
-            color: var(--text-muted);
-            padding-left: 4px;
-        }
-
-        .btn-step {
-            width: 34px;
-            height: 34px;
-            border-radius: var(--radius-sm);
-            background: var(--bg-card);
-            color: #ffffff;
-            font-size: 1.1rem;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .btn-step:hover {
-            background: #243354;
-        }
-
-        .btn-a4-value {
-            min-height: 34px;
-            padding: 0 10px;
-            border-radius: var(--radius-sm);
-            background: rgba(59, 130, 246, 0.16);
-            border: 1px solid rgba(59, 130, 246, 0.38);
-            color: #93c5fd;
-            font-family: var(--font-mono);
-            font-size: 0.85rem;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .btn-a4-value svg {
-            width: 14px;
-            height: 14px;
-        }
-
-        /* Tiroir dépliable réglage fin La4 */
-        .a4-drawer {
-            max-width: 1120px;
-            margin: 8px auto 0;
-            padding: 10px 12px;
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .preset-group {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-preset {
-            min-height: 34px;
-            padding: 0 10px;
-            border-radius: var(--radius-sm);
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            font-family: var(--font-mono);
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .btn-preset.active {
-            background: var(--accent-blue);
-            border-color: var(--accent-blue);
-            color: #fff;
-        }
-
-        .a4-slider-wrap {
-            flex: 1;
-            min-width: 160px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .a4-slider-wrap input[type="range"] {
-            flex: 1;
-            accent-color: var(--accent-blue);
-            height: 6px;
-            cursor: pointer;
-        }
-
-        /* =====================================================================
-           3. BANNIÈRE DE STATUT / ERREUR
-           ===================================================================== */
-        .status-banner {
-            margin: 8px 12px 0;
-            padding: 10px 14px;
-            border-radius: var(--radius-md);
-            border: 1px solid rgba(239, 68, 68, 0.45);
-            background: rgba(127, 29, 29, 0.85);
-            color: #fecaca;
-            font-size: 0.85rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-shrink: 0;
-        }
-
-        .status-banner.info {
-            border-color: rgba(59, 130, 246, 0.45);
-            background: rgba(30, 58, 138, 0.85);
-            color: #dbeafe;
-        }
-
-        .banner-content {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .btn-banner-help {
-            padding: 4px 10px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.16);
-            color: #ffffff;
-            font-weight: 700;
-            font-size: 0.8rem;
-            text-decoration: underline;
-        }
-
-        .btn-banner-close {
-            width: 30px;
-            height: 30px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-            font-weight: 800;
-            flex-shrink: 0;
-        }
-
-        /* =====================================================================
-           4. VUE 1 : ACCORDEUR CHROMATIQUE (PORTRAIT & PAYSAGE)
-           ===================================================================== */
-        .main-container {
-            flex: 1;
-            width: 100%;
-            max-width: 1120px;
-            margin: 0 auto;
-            padding: 10px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            min-height: 0;
-            overflow: hidden;
-        }
-
-        .tuner-layout {
-            display: grid;
-            grid-template-columns: 1fr;
-            grid-template-rows: 1.15fr auto;
-            gap: 10px;
-            height: 100%;
-            min-height: 0;
-        }
-
-        .panel-card {
-            background: var(--bg-panel);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 12px 14px;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-            transition: border-color 0.25s ease, box-shadow 0.25s ease;
-        }
-
-        .panel-card.in-tune {
-            border-color: rgba(16, 185, 129, 0.65);
-            box-shadow: 0 0 28px rgba(16, 185, 129, 0.16);
-        }
-
-        .panel-card.too-flat {
-            border-color: rgba(245, 158, 11, 0.55);
-        }
-
-        .panel-card.too-sharp {
-            border-color: rgba(239, 68, 68, 0.55);
-        }
-
-        .gauge-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 4px;
-        }
-
-        .badge-status {
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 800;
-            letter-spacing: 0.03em;
-            text-transform: uppercase;
-            background: var(--bg-input);
-            color: var(--text-muted);
-            border: 1px solid var(--border-subtle);
-        }
-
-        .badge-status.in-tune {
-            background: rgba(16, 185, 129, 0.18);
-            color: #34d399;
-            border-color: rgba(16, 185, 129, 0.45);
-        }
-
-        .badge-status.too-flat {
-            background: rgba(245, 158, 11, 0.18);
-            color: #fbbf24;
-            border-color: rgba(245, 158, 11, 0.45);
-        }
-
-        .badge-status.too-sharp {
-            background: rgba(239, 68, 68, 0.18);
-            color: #f87171;
-            border-color: rgba(239, 68, 68, 0.45);
-        }
-
-        .signal-info {
-            font-family: var(--font-mono);
-            font-size: 0.75rem;
-            color: var(--text-muted);
-        }
-
-        .gauge-canvas-wrap {
-            flex: 1;
-            position: relative;
-            width: 100%;
-            min-height: 110px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        #gaugeCanvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-
-        .direction-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding-top: 6px;
-            border-top: 1px solid var(--border-subtle);
-            font-size: 0.8rem;
-            font-weight: 800;
-        }
-
-        .dir-pill {
-            padding: 4px 10px;
-            border-radius: var(--radius-sm);
-            color: var(--text-dim);
-            background: var(--bg-input);
-            transition: all 0.2s ease;
-        }
-
-        .dir-pill.active-flat {
-            color: #fbbf24;
-            background: rgba(245, 158, 11, 0.18);
-        }
-
-        .dir-pill.active-tune {
-            color: #34d399;
-            background: rgba(16, 185, 129, 0.2);
-        }
-
-        .dir-pill.active-sharp {
-            color: #f87171;
-            background: rgba(239, 68, 68, 0.18);
-        }
-
-        /* Bloc Note détectée + Fréquences + Boutons Micro */
-        .tuner-info-card {
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .note-hero {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            padding: 10px 16px;
-        }
-
-        .note-main-fr {
-            display: flex;
-            align-items: baseline;
-            gap: 4px;
-        }
-
-        .note-name {
-            font-size: clamp(2.3rem, 7vw, 3.6rem);
-            font-weight: 900;
-            line-height: 1;
-            letter-spacing: -0.02em;
-            color: #ffffff;
-        }
-
-        .note-sharp {
-            font-size: 1.6rem;
-            font-weight: 800;
-            color: var(--accent-blue);
-        }
-
-        .note-octave {
-            font-size: 1.35rem;
-            font-weight: 700;
-            color: var(--text-muted);
-            margin-left: 2px;
-        }
-
-        .note-intl-box {
-            text-align: right;
-        }
-
-        .note-intl-label {
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-dim);
-            font-weight: 700;
-        }
-
-        .note-intl-val {
-            font-family: var(--font-mono);
-            font-size: 1.5rem;
-            font-weight: 800;
-            color: #93c5fd;
-        }
-
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-        }
-
-        .metric-box {
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            padding: 8px 6px;
-            text-align: center;
-        }
-
-        .metric-label {
-            font-size: 0.68rem;
-            text-transform: uppercase;
-            color: var(--text-muted);
-            font-weight: 700;
-            margin-bottom: 2px;
-        }
-
-        .metric-value {
-            font-family: var(--font-mono);
-            font-size: 0.95rem;
-            font-weight: 800;
-            color: var(--text-main);
-        }
-
-        .mic-action-row {
-            display: flex;
-            align-items: stretch;
-            gap: 8px;
-        }
-
-        .btn-mic-primary {
-            flex: 1;
-            min-height: 48px;
-            padding: 0 16px;
-            border-radius: var(--radius-md);
-            background: var(--accent-blue);
-            color: #ffffff;
-            font-size: 0.95rem;
-            font-weight: 800;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            box-shadow: 0 6px 18px rgba(59, 130, 246, 0.35);
-        }
-
-        .btn-mic-primary:hover {
-            background: var(--accent-blue-hover);
-        }
-
-        .btn-mic-primary.listening {
-            background: var(--accent-red);
-            box-shadow: 0 6px 18px rgba(239, 68, 68, 0.35);
-        }
-
-        .mic-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: #ffffff;
-        }
-
-        .mic-dot.pulse {
-            animation: pulseDot 1.1s infinite ease-in-out;
-        }
-
-        @keyframes pulseDot {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.45); opacity: 0.55; }
-        }
-
-        .btn-mic-aide {
-            min-height: 48px;
-            padding: 0 12px;
-            border-radius: var(--radius-md);
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            color: var(--text-main);
-            font-size: 0.78rem;
-            font-weight: 700;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 2px;
-        }
-
-        .btn-mic-aide:hover {
-            border-color: var(--accent-blue);
-        }
-
-        /* =====================================================================
-           5. VUE 2 : PIANO 7 OCTAVES (DO1 À DO8) + ASCENSEUR TACTILE
-           ===================================================================== */
-        .piano-toolbar {
-            background: var(--bg-panel);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 8px 10px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            flex-wrap: wrap;
-            flex-shrink: 0;
-        }
-
-        .piano-nav-group, .piano-sustain-group {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            flex-wrap: wrap;
-        }
-
-        .btn-piano {
-            min-height: 38px;
-            padding: 0 10px;
-            border-radius: var(--radius-sm);
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            color: var(--text-main);
-            font-size: 0.78rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-        }
-
-        .btn-piano:hover {
-            background: #243354;
-        }
-
-        .btn-piano.jump {
-            background: var(--bg-input);
-            font-family: var(--font-mono);
-            color: #cbd5e1;
-        }
-
-        .btn-piano.a4-target {
-            background: rgba(245, 158, 11, 0.18);
-            border-color: rgba(245, 158, 11, 0.45);
-            color: #fcd34d;
-        }
-
-        .btn-piano.sustain-active {
-            background: rgba(59, 130, 246, 0.25);
-            border-color: rgba(59, 130, 246, 0.65);
-            color: #93c5fd;
-        }
-
-        .btn-piano.stop-all {
-            background: rgba(127, 29, 29, 0.7);
-            border-color: rgba(239, 68, 68, 0.45);
-            color: #fca5a5;
-        }
-
-        .sustain-led {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #64748b;
-        }
-
-        .sustain-active .sustain-led {
-            background: #38bdf8;
-            box-shadow: 0 0 8px #38bdf8;
-        }
-
-        .piano-note-readout {
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-sm);
-            padding: 6px 10px;
-            font-family: var(--font-mono);
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: #93c5fd;
-        }
-
-        /* Ascenseur tactile 7 octaves */
-        .scrollbar-panel {
-            background: var(--bg-panel);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 8px 10px;
-            flex-shrink: 0;
-        }
-
-        .scrollbar-meta {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 0.72rem;
-            color: var(--text-muted);
-            margin-bottom: 5px;
-            padding: 0 2px;
-        }
-
-        .scrollbar-range-badge {
-            font-family: var(--font-mono);
-            font-weight: 700;
-            color: #60a5fa;
-        }
-
-        .scrollbar-track {
-            position: relative;
-            width: 100%;
-            height: 36px;
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: 10px;
-            overflow: hidden;
-            touch-action: none;
-            cursor: pointer;
-        }
-
-        .scrollbar-labels {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 10px;
-            font-family: var(--font-mono);
-            font-size: 0.68rem;
-            color: var(--text-dim);
-            pointer-events: none;
-        }
-
-        .scrollbar-labels .a4-mark {
-            color: #fbbf24;
-            font-weight: 800;
-        }
-
-        .scrollbar-thumb {
-            position: absolute;
-            top: 2px;
-            bottom: 2px;
-            left: 2px;
-            width: 72px;
-            background: rgba(59, 130, 246, 0.35);
-            border: 1.5px solid #60a5fa;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 3px;
-            cursor: grab;
-        }
-
-        .scrollbar-thumb:active {
-            cursor: grabbing;
-            background: rgba(59, 130, 246, 0.52);
-        }
-
-        .thumb-grip {
-            width: 2px;
-            height: 14px;
-            background: #ffffff;
-            border-radius: 2px;
-            opacity: 0.85;
-        }
-
-        /* Conteneur du Clavier */
-        .keyboard-frame {
-            flex: 1;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 8px;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .piano-viewport {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            overflow-x: auto;
-            overflow-y: hidden;
-            background: #060913;
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-subtle);
-            scrollbar-width: none;
-        }
-
-        .piano-viewport::-webkit-scrollbar {
-            display: none;
-        }
-
-        .piano-keyboard {
-            position: relative;
-            height: 100%;
-            touch-action: none;
-        }
-
-        /* Touches blanches */
-        .white-key {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 92%, #cbd5e1 100%);
-            border-right: 1px solid #94a3b8;
-            border-bottom: 4px solid #94a3b8;
-            border-radius: 0 0 8px 8px;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-end;
-            align-items: center;
-            padding-bottom: 10px;
-            z-index: 1;
-            cursor: pointer;
-            transition: background 0.06s ease, transform 0.06s ease;
-        }
-
-        .white-key.is-a4 {
-            background: linear-gradient(180deg, #fef3c7 0%, #fde68a 92%, #f59e0b 100%);
-            border-bottom-color: #d97706;
-        }
-
-        .white-key.active {
-            background: linear-gradient(180deg, #93c5fd 0%, #3b82f6 100%);
-            border-bottom-width: 1px;
-            transform: translateY(2px);
-        }
-
-        .white-key.active .key-note-fr,
-        .white-key.active .key-note-intl {
-            color: #ffffff;
-        }
-
-        .a4-freq-badge {
-            margin-bottom: auto;
-            margin-top: 6px;
-            padding: 2px 5px;
-            border-radius: 4px;
-            background: rgba(180, 83, 9, 0.2);
-            color: #78350f;
-            font-family: var(--font-mono);
-            font-size: 0.65rem;
-            font-weight: 800;
-        }
-
-        .key-note-fr {
-            font-size: 0.8rem;
-            font-weight: 800;
-            color: #1e293b;
-            line-height: 1.1;
-        }
-
-        .key-note-intl {
-            font-family: var(--font-mono);
-            font-size: 0.66rem;
-            font-weight: 700;
-            color: #64748b;
-            margin-top: 2px;
-        }
-
-        /* Touches noires */
-        .black-key {
-            position: absolute;
-            top: 0;
-            height: 59%;
-            background: linear-gradient(180deg, #334155 0%, #0f172a 85%, #020617 100%);
-            border: 1px solid #020617;
-            border-bottom: 4px solid #000000;
-            border-radius: 0 0 6px 6px;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-end;
-            align-items: center;
-            padding-bottom: 7px;
-            z-index: 2;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
-            cursor: pointer;
-            transition: background 0.06s ease, transform 0.06s ease;
-        }
-
-        .black-key.active {
-            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
-            border-bottom-width: 1px;
-            transform: translateY(2px);
-        }
-
-        .black-key .key-note-fr {
-            font-size: 0.65rem;
-            color: #f1f5f9;
-        }
-
-        .black-key .key-note-intl {
-            font-size: 0.58rem;
-            color: #94a3b8;
-        }
-
-        /* =====================================================================
-           6. FENÊTRE MODALE AIDE MICROPHONE
-           ===================================================================== */
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 100;
-            background: rgba(2, 6, 23, 0.82);
-            backdrop-filter: blur(4px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-
-        .modal-box {
-            width: 100%;
-            max-width: 440px;
-            max-height: 90dvh;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-strong);
-            border-radius: var(--radius-lg);
-            padding: 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
-        }
-
-        .modal-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--border-subtle);
-        }
-
-        .modal-title-wrap {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .modal-icon-badge {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: rgba(59, 130, 246, 0.2);
-            border: 1px solid rgba(59, 130, 246, 0.4);
-            color: #60a5fa;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .modal-title {
-            font-size: 1.05rem;
-            font-weight: 800;
-            color: #ffffff;
-        }
-
-        .modal-body {
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            font-size: 0.84rem;
-            color: #cbd5e1;
-            padding-right: 4px;
-        }
-
-        .help-step {
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            padding: 10px 12px;
-        }
-
-        .help-step h4 {
-            font-size: 0.86rem;
-            font-weight: 800;
-            margin-bottom: 4px;
-            color: #93c5fd;
-        }
-
-        .help-step.ios h4 {
-            color: #fcd34d;
-        }
-
-        .help-step.https h4 {
-            color: #6ee7b7;
-        }
-
-        .help-step p {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            line-height: 1.45;
-        }
-
-        .modal-footer {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding-top: 10px;
-            border-top: 1px solid var(--border-subtle);
-        }
-
-        .btn-modal-primary {
-            flex: 1;
-            min-height: 42px;
-            padding: 0 14px;
-            border-radius: var(--radius-md);
-            background: var(--accent-blue);
-            color: #ffffff;
-            font-weight: 800;
-            font-size: 0.85rem;
-        }
-
-        .btn-modal-secondary {
-            min-height: 42px;
-            padding: 0 16px;
-            border-radius: var(--radius-md);
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            color: var(--text-main);
-            font-weight: 700;
-            font-size: 0.85rem;
-        }
-
-        /* =====================================================================
-           7. ADAPTATION MODE PAYSAGE SMARTPHONE & GRANDS ÉCRANS
-           ===================================================================== */
-        @media (orientation: landscape) and (max-height: 540px) {
-            .app-header {
-                padding: 5px 10px;
-            }
-            .tab-btn, .btn-help-pill {
-                min-height: 34px;
-                font-size: 0.82rem;
-            }
-            .btn-step, .btn-a4-value {
-                height: 30px;
-                min-height: 30px;
-            }
-            .main-container {
-                padding: 6px 10px;
-                gap: 6px;
-            }
-            .tuner-layout {
-                grid-template-columns: 1.15fr 1fr;
-                grid-template-rows: 1fr;
-            }
-            .panel-card {
-                padding: 8px 12px;
-            }
-            .note-name {
-                font-size: 2.1rem;
-            }
-            .btn-mic-primary, .btn-mic-aide {
-                min-height: 40px;
-            }
-            .piano-toolbar {
-                padding: 5px 8px;
-            }
-            .btn-piano {
-                min-height: 32px;
-                padding: 0 8px;
-                font-size: 0.74rem;
-            }
-            .scrollbar-panel {
-                padding: 5px 8px;
-            }
-            .scrollbar-track {
-                height: 28px;
-            }
-            .keyboard-frame {
-                padding: 5px;
-            }
-        }
-
-        @media (min-width: 768px) {
-            .tuner-layout {
-                grid-template-columns: 1.25fr 1fr;
-                grid-template-rows: 1fr;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .a4-label, .hide-xs {
-                display: none;
-            }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Accordeur & Piano" />
+  <title>Accordeur & Piano Studio</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --surface-3: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --gold: #eab308;
+      --white-key-w: 52px;
+      --piano-h: 220px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .app {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 10px) 12px env(safe-area-inset-bottom, 12px) 12px;
+      gap: 10px;
+    }
+
+    /* En-tête */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 12px;
+    }
+
+    .nav-group {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-3);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.92rem;
+      border-radius: 9px;
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .a4-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px 8px;
+      font-size: 0.85rem;
+    }
+
+    .a4-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 8px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .a4-val {
+      min-width: 62px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .small-btn {
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .small-btn.accent {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .presets-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .preset-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-3);
+    }
+
+    .preset-chip.active {
+      background: var(--accent);
+      color: #061224;
+      border-color: var(--accent);
+    }
+
+    /* Vues */
+    .view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Accordeur */
+    .tuner-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      flex: 1;
+    }
+
+    @media (orientation: landscape) and (max-height: 540px) {
+      .tuner-grid {
+        grid-template-columns: 1.05fr 1fr;
+        align-items: stretch;
+      }
+    }
+
+    @media (min-width: 780px) {
+      .tuner-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .note-readout {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .note-main {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .note-fr {
+      font-size: clamp(2.3rem, 7vw, 3.6rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .note-en {
+      font-size: clamp(1.2rem, 3.5vw, 1.7rem);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .cents-badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .cents-badge.good {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #86efac;
+    }
+
+    .cents-badge.low {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+
+    .cents-badge.high {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    canvas.gauge {
+      width: 100%;
+      height: 170px;
+      display: block;
+      border-radius: 14px;
+      background: var(--surface-3);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric {
+      background: var(--surface-3);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-val {
+      margin-top: 2px;
+      font-size: 1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mic-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .mic-btn {
+      flex: 1;
+      padding: 12px 16px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border: none;
+      color: #fff;
+      border-radius: 14px;
+    }
+
+    .mic-btn.listening {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+    }
+
+    .status-line {
+      font-size: 0.84rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .ref-tones {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .tone-btn {
+      padding: 8px 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border-radius: 10px;
+      background: var(--surface-3);
+    }
+
+    .tone-btn.playing {
+      background: var(--accent);
+      color: #051324;
+      border-color: var(--accent);
+    }
+
+    /* Piano */
+    .piano-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+    }
+
+    .piano-controls-left,
+    .piano-controls-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toggle-btn.active {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: var(--good);
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .danger-btn {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
+    .piano-stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .piano-scroll {
+      position: relative;
+      width: 100%;
+      height: var(--piano-h);
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: #050811;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      touch-action: pan-x;
+    }
+
+    @media (orientation: landscape) and (max-height: 540px) {
+      .piano-scroll {
+        height: 165px;
+      }
+    }
+
+    .piano-keys {
+      position: relative;
+      height: 100%;
+      display: flex;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .white-key {
+      position: relative;
+      flex: 0 0 var(--white-key-w);
+      width: var(--white-key-w);
+      height: 100%;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 88%, #cbd5e1 100%);
+      border: 1px solid #94a3b8;
+      border-bottom-width: 5px;
+      border-radius: 0 0 9px 9px;
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 8px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      z-index: 1;
+      cursor: pointer;
+    }
+
+    .white-key.alto-a4 {
+      background: linear-gradient(180deg, #fef9c3 0%, #fde047 90%, #ca8a04 100%);
+      border-color: #a16207;
+    }
+
+    .white-key.pressed {
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+      border-bottom-width: 2px;
+      transform: translateY(2px);
+    }
+
+    .black-key {
+      position: absolute;
+      top: 0;
+      width: calc(var(--white-key-w) * 0.62);
+      height: 62%;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 75%, #020617 100%);
+      border: 1px solid #020617;
+      border-bottom-width: 4px;
+      border-radius: 0 0 7px 7px;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 6px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      z-index: 3;
+      cursor: pointer;
+    }
+
+    .black-key.pressed {
+      background: linear-gradient(180deg, #818cf8 0%, #4f46e5 100%);
+      height: 60%;
+    }
+
+    .key-sub {
+      font-size: 0.58rem;
+      opacity: 0.72;
+      margin-top: 1px;
+    }
+
+    .alto-tag {
+      margin-top: 3px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: #0f172a;
+      color: #fde047;
+      font-size: 0.56rem;
+      letter-spacing: 0.02em;
+    }
+
+    /* Ascenseur tactile */
+    .scrubber-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .scrubber-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    input[type="range"].piano-slider {
+      width: 100%;
+      height: 28px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .octave-marks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    .octave-marks button {
+      padding: 2px 6px;
+      font-size: 0.72rem;
+      border-radius: 6px;
+      background: var(--surface-3);
+    }
+
+    /* Modale */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .modal p, .modal li {
+      font-size: 0.9rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+      margin: 0;
+    }
+
+    .modal ul {
+      padding-left: 18px;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+  </style>
 </head>
 <body>
+  <div class="app">
+    <header class="topbar">
+      <div class="nav-group" role="tablist">
+        <button id="tabTuner" class="nav-btn active" role="tab" aria-selected="true">🎯 Accordeur</button>
+        <button id="tabPiano" class="nav-btn" role="tab" aria-selected="false">🎹 Piano</button>
+      </div>
 
-    <!-- =====================================================================
-         BARRE SUPÉRIEURE : NAVIGATION + AIDE MICRO + DIAPASON LA4
-         ===================================================================== -->
-    <header class="app-header">
-        <div class="header-inner">
-            <!-- Onglets Accordeur / Piano -->
-            <nav class="nav-tabs" aria-label="Mode principal">
-                <button id="tabTunerBtn" class="tab-btn active" type="button">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-                    </svg>
-                    <span>Accordeur</span>
-                </button>
-                <button id="tabPianoBtn" class="tab-btn" type="button">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <rect x="3" y="4" width="18" height="16" rx="2" />
-            <!-- Aide Micro + Installation + Réglage global La4 -->
-            <div class="header-tools">
-                <button id="installAppBtn" class="btn-help-pill" type="button" title="Installer l'application sur l'écran d'accueil ou le bureau">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-                    </svg>
-                    <span class="hide-xs">Installer</span>
-                </button>
-
-                <button id="openMicHelpHeaderBtn" class="btn-help-pill" type="button" title="Comment autoriser le microphone ?">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <circle cx="12" cy="12" r="9" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9.5a2.5 2.5 0 014.9.8c0 1.7-2.4 2.2-2.4 3.7m.05 3h.01" />
-                    </svg>
-                    <span class="hide-xs">Micro ?</span>
-                </button>
-
-                <div class="a4-control-box">
-                    <span class="a4-label">La4 :</span>
-                    <button id="globalDecA4Btn" class="btn-step" type="button" aria-label="Baisser La4 de 1 Hz">−</button>
-                    <button id="openA4ModalBtn" class="btn-a4-value" type="button" title="Réglage fin du diapason La4">
-                        <span id="globalA4Display">440 Hz</span>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-                    <button id="globalIncA4Btn" class="btn-step" type="button" aria-label="Augmenter La4 de 1 Hz">+</button>
-                </div>
-            </div>
+      <div class="topbar-right">
+        <div class="a4-box" title="Fréquence de référence du La4">
+          <span>La4</span>
+          <button id="a4Minus" class="a4-btn" aria-label="Diminuer La4">−</button>
+          <span id="a4Value" class="a4-val">440 Hz</span>
+          <button id="a4Plus" class="a4-btn" aria-label="Augmenter La4">+</button>
         </div>
 
-        <!-- Panneau dépliable réglage rapide La4 (430 - 450 Hz) -->
-        <div id="a4Drawer" class="a4-drawer hidden">
-            <div class="preset-group">
-                <button type="button" class="btn-preset" data-a4="432">432 Hz</button>
-                <button type="button" class="btn-preset active" data-a4="440">440 Hz</button>
-                <button type="button" class="btn-preset" data-a4="442">442 Hz</button>
-            </div>
-            <div class="a4-slider-wrap">
-                <span style="font-size:0.75rem;color:var(--text-muted);font-family:var(--font-mono);">430</span>
-                <input id="a4Slider" type="range" min="430" max="450" step="1" value="440" aria-label="Curseur fréquence La4">
-                <span style="font-size:0.75rem;color:var(--text-muted);font-family:var(--font-mono);">450</span>
-                <button id="closeA4DrawerBtn" class="btn-preset" type="button">OK</button>
-            </div>
-        </div>
+        <button id="micHelpBtn" class="small-btn">🎤 Micro ?</button>
+        <button id="installBtn" class="small-btn accent">📲 Installer</button>
+      </div>
     </header>
 
-    <!-- BANNIÈRE D'ALERTE / STATUT (CACHÉE PAR DÉFAUT) -->
-    <div id="statusBanner" class="status-banner hidden" role="alert">
-        <div class="banner-content">
-            <strong id="statusTitle"></strong>
-            <span id="statusMessage"></span>
-            <button id="bannerHelpBtn" class="btn-banner-help hidden" type="button">Comment autoriser ?</button>
-        </div>
-        <button id="closeBannerBtn" class="btn-banner-close" type="button" aria-label="Fermer">✕</button>
+    <div class="presets-bar">
+      <span>Diapason :</span>
+      <button class="preset-chip" data-a4="432">432 Hz</button>
+      <button class="preset-chip active" data-a4="440">440 Hz (Standard)</button>
+      <button class="preset-chip" data-a4="442">442 Hz (Orchestre)</button>
+      <button class="preset-chip" data-a4="444">444 Hz</button>
     </div>
 
-    <!-- =====================================================================
-         VUE 1 : ACCORDEUR CHROMATIQUE
-         ===================================================================== -->
-    <main id="tunerView" class="main-container">
-        <div class="tuner-layout">
-            <!-- Cadran Jauge + Oscilloscope -->
-            <section id="tunerCard" class="panel-card">
-                <div class="gauge-header">
-                    <span id="tuningStatusBadge" class="badge-status">En attente</span>
-                    <span id="signalLevelText" class="signal-info">Micro coupé</span>
-                </div>
+    <!-- VUE ACCORDEUR -->
+    <main id="viewTuner" class="view active">
+      <div class="tuner-grid">
+        <section class="card">
+          <div class="note-readout">
+            <div class="note-main">
+              <span id="noteFr" class="note-fr">--</span>
+              <span id="noteEn" class="note-en">--</span>
+            </div>
+            <span id="centsBadge" class="cents-badge">0 cents</span>
+          </div>
 
-                <div class="gauge-canvas-wrap">
-                    <canvas id="gaugeCanvas"></canvas>
-                </div>
+          <canvas id="gaugeCanvas" class="gauge"></canvas>
 
-                <div class="direction-bar">
-                    <span id="flatIndicator" class="dir-pill">♭ Trop bas</span>
-                    <span id="inTuneIndicator" class="dir-pill">● Juste</span>
-                    <span id="sharpIndicator" class="dir-pill">Trop haut ♯</span>
-                </div>
-            </section>
+          <div class="metrics-row">
+            <div class="metric">
+              <div class="metric-label">Mesuré</div>
+              <div id="freqMeasured" class="metric-val">-- Hz</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Cible</div>
+              <div id="freqTarget" class="metric-val">-- Hz</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Écart</div>
+              <div id="centsDetail" class="metric-val">0.0 ¢</div>
+            </div>
+          </div>
+        </section>
 
-            <!-- Note détectée, fréquences et contrôle micro -->
-            <section class="panel-card tuner-info-card">
-                <div class="note-hero">
-                    <div class="note-main-fr">
-                        <span id="noteFrDisplay" class="note-name">--</span>
-                        <span id="noteSharpDisplay" class="note-sharp"></span>
-                        <span id="octaveDisplay" class="note-octave"></span>
-                    </div>
-                    <div class="note-intl-box">
-                        <div class="note-intl-label">Notation Intl</div>
-                        <div id="noteIntlDisplay" class="note-intl-val">--</div>
-                    </div>
-                </div>
+        <section class="card">
+          <div>
+            <div class="mic-actions">
+              <button id="micToggleBtn" class="mic-btn">🎙️ Activer le microphone</button>
+              <button id="micHelpInlineBtn" class="small-btn">Aide</button>
+            </div>
+            <p id="statusLine" class="status-line">Microphone inactif. Appuyez pour analyser la fréquence.</p>
+          </div>
 
-                <div class="metrics-grid">
-                    <div class="metric-box">
-                        <div class="metric-label">Mesurée</div>
-                        <div id="measuredFreqDisplay" class="metric-value">-- Hz</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="metric-label">Écart</div>
-                        <div id="centsDisplay" class="metric-value">0 ct</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="metric-label">Cible</div>
-                        <div id="targetFreqDisplay" class="metric-value">-- Hz</div>
-                    </div>
-                </div>
-
-                <div class="mic-action-row">
-                    <button id="micToggleBtn" class="btn-mic-primary" type="button">
-                        <span id="micDot" class="mic-dot"></span>
-                        <span id="micBtnText">Activer le microphone</span>
-                    </button>
-                    <button id="openMicHelpTunerBtn" class="btn-mic-aide" type="button" title="Comment autoriser le micro ?">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <circle cx="12" cy="12" r="9" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9.5a2.5 2.5 0 014.9.8c0 1.7-2.4 2.2-2.4 3.7m.05 3h.01" />
-                        </svg>
-                        <span>Aide</span>
-                    </button>
-                </div>
-            </section>
-        </div>
+          <div>
+            <div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">Sons de référence (clic pour écouter / couper)</div>
+            <div id="refTones" class="ref-tones"></div>
+          </div>
+        </section>
+      </div>
     </main>
 
-    <!-- =====================================================================
-         VUE 2 : PIANO MULTI-TOUCH 7 OCTAVES (DO1 À DO8) + ASCENSEUR
-         ===================================================================== -->
-    <main id="pianoView" class="main-container hidden">
-        <!-- Barre d'outils Piano -->
-        <section class="piano-toolbar">
-            <div class="piano-nav-group">
-                <button id="octDownBtn" class="btn-piano" type="button" title="Octave inférieure">◀ Oct −</button>
-                <button id="jumpC2Btn" class="btn-piano jump" type="button" title="Aller à Do2">Do2</button>
-                <button id="centerA4Btn" class="btn-piano a4-target" type="button" title="Centrer sur La4">🎯 La4</button>
-                <button id="jumpC6Btn" class="btn-piano jump" type="button" title="Aller à Do6">Do6</button>
-                <button id="octUpBtn" class="btn-piano" type="button" title="Octave supérieure">Oct + ▶</button>
-            </div>
-
-            <div class="piano-note-readout hide-xs">
-                Note : <span id="pianoLastNoteDisplay">Aucune</span>
-            </div>
-
-            <div class="piano-sustain-group">
-                <button id="sustainToggleBtn" class="btn-piano" type="button" aria-pressed="false" title="Maintenir les notes (rappuyer sur une note l'arrête)">
-                    <span class="sustain-led"></span>
-                    <span>Sustain</span>
-                </button>
-                <button id="panicStopBtn" class="btn-piano stop-all" type="button" title="Arrêter toutes les notes">Stop</button>
-            </div>
-        </section>
-
-        <!-- Ascenseur horizontal 7 octaves -->
-        <section class="scrollbar-panel">
-            <div class="scrollbar-meta">
-                <span>Ascenseur 7 octaves (Do1 → Do8)</span>
-                <span id="visibleRangeLabel" class="scrollbar-range-badge">Octaves 4 – 5</span>
-            </div>
-            <div id="pianoScrollbarTrack" class="scrollbar-track">
-                <div class="scrollbar-labels">
-                    <span>C1</span>
-                    <span>C2</span>
-                    <span>C3</span>
-                    <span class="a4-mark">C4•La4</span>
-                    <span>C5</span>
-                    <span>C6</span>
-                    <span>C7</span>
-                    <span>C8</span>
-                </div>
-                <div id="pianoScrollbarThumb" class="scrollbar-thumb">
-                    <span class="thumb-grip"></span>
-                    <span class="thumb-grip"></span>
-                    <span class="thumb-grip"></span>
-                </div>
-            </div>
-        </section>
-
-        <!-- Clavier 85 touches -->
-        <section class="keyboard-frame">
-            <div id="pianoViewport" class="piano-viewport">
-                <div id="pianoKeyboard" class="piano-keyboard"></div>
-            </div>
-        </section>
-    </main>
-
-    <!-- =====================================================================
-         FENÊTRE MODALE : COMMENT AUTORISER LE MICROPHONE (CACHÉE PAR DÉFAUT)
-         ===================================================================== -->
-    <div id="micHelpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="micHelpTitle">
-        <div class="modal-box">
-            <div class="modal-header">
-                <div class="modal-title-wrap">
-                    <div class="modal-icon-badge">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-                        </svg>
-                    </div>
-                    <h2 id="micHelpTitle" class="modal-title">Autoriser le microphone</h2>
-                </div>
-                <button id="closeMicHelpTopBtn" class="btn-step" type="button" aria-label="Fermer">✕</button>
-            </div>
-
-            <div class="modal-body">
-                <p>L'accordeur analyse le son directement sur votre appareil : aucun enregistrement n'est sauvegardé ni envoyé sur Internet.</p>
-
-                <div class="help-step">
-                    <h4>📱 Chrome / Edge (Android & Ordinateur)</h4>
-                    <p>Touchez l'icône <strong>cadenas 🔒</strong> ou <strong>réglages</strong> à gauche de la barre d'adresse → <strong>Autorisations</strong> → activez <strong>Microphone</strong>, puis rechargez la page.</p>
-                </div>
-
-                <div class="help-step ios">
-                    <h4>🍎 Safari (iPhone / iPad / Mac)</h4>
-                    <p>Touchez <strong>aA</strong> (ou l'icône réglages) dans la barre d'adresse → <strong>Réglages du site web</strong> → passez <strong>Microphone</strong> sur <strong>Autoriser</strong>.</p>
-                </div>
-
-                <div class="help-step https">
-                    <h4>🦊 Firefox & Sécurité HTTPS</h4>
-                    <p>Cliquez sur l'icône <strong>micro barré</strong> dans la barre d'adresse pour lever le blocage. Les navigateurs exigent une adresse en <strong>HTTPS</strong> (ou <code>localhost</code>) pour activer le micro.</p>
-                </div>
-            </div>
-
-            <div class="modal-footer">
-                <button id="testMicFromModalBtn" class="btn-modal-primary" type="button">Tester / Autoriser maintenant</button>
-                <button id="closeMicHelpBottomBtn" class="btn-modal-secondary" type="button">Fermer</button>
-            </div>
+    <!-- VUE PIANO -->
+    <section id="viewPiano" class="view">
+      <div class="piano-toolbar">
+        <div class="piano-controls-left">
+          <button id="octDownBtn" class="small-btn">◀ Oct −</button>
+          <button id="centerAltoBtn" class="small-btn accent">🎯 La4 (Alti)</button>
+          <button id="octUpBtn" class="small-btn">Oct + ▶</button>
         </div>
-    </div>
 
-    <!-- =====================================================================
-         FENÊTRE MODALE : INSTALLER L'APPLICATION SUR LE BUREAU / ÉCRAN D'ACCUEIL
-         ===================================================================== -->
-    <div id="installHelpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="installHelpTitle">
-        <div class="modal-box">
-            <div class="modal-header">
-                <div class="modal-title-wrap">
-                    <div class="modal-icon-badge">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-                        </svg>
-                    </div>
-                    <h2 id="installHelpTitle" class="modal-title">Ajouter l'icône sur l'écran</h2>
-                </div>
-                <button id="closeInstallHelpTopBtn" class="btn-step" type="button" aria-label="Fermer">✕</button>
-            </div>
-
-            <div class="modal-body">
-                <p>Créez un raccourci direct sur votre téléphone ou votre ordinateur pour ouvrir l'accordeur en plein écran comme une application native :</p>
-
-                <div class="help-step ios">
-                    <h4>🍎 1. Sur iPhone / iPad (Safari)</h4>
-                    <p>1. Touchez le bouton <strong>Partager</strong> (carré avec flèche vers le haut) en bas ou en haut de l'écran.<br>
-                    2. Faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong> puis <strong>Ajouter</strong>.</p>
-                </div>
-
-                <div class="help-step">
-                    <h4>📱 2. Sur Android (Chrome / Edge)</h4>
-                    <p>1. Touchez le menu <strong>⋮</strong> en haut à droite du navigateur.<br>
-                    2. Appuyez sur <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.</p>
-                </div>
-
-                <div class="help-step https">
-                    <h4>💻 3. Sur Ordinateur (Chrome / Edge)</h4>
-                    <p>Cliquez sur le menu <strong>⋮</strong> (en haut à droite) → <strong>Caster, enregistrer et partager</strong> → <strong>Installer la page en tant qu'application</strong> (ou créez un raccourci bureau).</p>
-                </div>
-            </div>
-
-            <div class="modal-footer">
-                <button id="closeInstallHelpBottomBtn" class="btn-modal-primary" type="button">Compris</button>
-            </div>
+        <div class="piano-controls-right">
+          <span id="activeNoteLabel" style="font-size:0.84rem;color:var(--muted);margin-right:4px;">Note : --</span>
+          <button id="sustainBtn" class="small-btn toggle-btn">🦶 Sustain : OFF</button>
+          <button id="stopAllBtn" class="small-btn danger-btn">⏹ Stop</button>
         </div>
+      </div>
+
+      <div class="piano-stage">
+        <div id="pianoScroll" class="piano-scroll">
+          <div id="pianoKeys" class="piano-keys"></div>
+        </div>
+
+        <div class="scrubber-box">
+          <div class="scrubber-head">
+            <span>Ascenseur (Do1 → Do8)</span>
+            <span id="scrollRangeLabel">Centré sur La4 (Alti)</span>
+          </div>
+          <input id="pianoScrubber" class="piano-slider" type="range" min="0" max="1000" value="500" aria-label="Ascenseur du clavier" />
+          <div id="octaveMarks" class="octave-marks"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODALE -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Titre</h2>
+        <button id="modalCloseBtn" class="small-btn" aria-label="Fermer">✕</button>
+      </div>
+      <div id="modalBody"></div>
+      <div class="modal-footer">
+        <button id="modalActionBtn" class="small-btn accent" style="display:none;">Action</button>
+        <button id="modalOkBtn" class="small-btn">Fermer</button>
+      </div>
     </div>
+  </div>
 
-    <!-- =====================================================================
-         SCRIPT COMPLET : ACCORDEUR NSDF + PIANO 7 OCTAVES + INSTALLATION PWA
-         ===================================================================== -->
-    <script>
-// ... existing code ... -->
-            // Piano
-            sustain: false,
-            activeVoices: new Map(),
-            activePointers: new Map(),
-            toggledOffInGesture: new Set(),
-            whiteKeyWidth: 54,
+  <script>
+    const NOTE_NAMES_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const NOTE_NAMES_FR = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
+    const IS_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
 
-            // Installation PWA
-            deferredInstallPrompt: null
+    const MIDI_MIN = 24; // C1
+    const MIDI_MAX = 108; // C8
+    const ALTO_A4_MIDI = 69; // La4 (corde La de l'alto / diapason)
+
+    const state = {
+      tab: "tuner",
+      a4: 440,
+      micActive: false,
+      sustain: false,
+      pitch: { freq: null, noteFr: "--", noteEn: "--", cents: 0, targetFreq: null, status: "idle" },
+      refPlayingMidi: null,
+      sustainedMidis: new Set(),
+      activeVoices: new Map(), // midi -> { stopFn }
+      pointerToMidi: new Map(), // pointerId -> midi
+      deferredInstallPrompt: null
+    };
+
+    const dom = {
+      tabTuner: document.getElementById("tabTuner"),
+      tabPiano: document.getElementById("tabPiano"),
+      viewTuner: document.getElementById("viewTuner"),
+      viewPiano: document.getElementById("viewPiano"),
+      a4Minus: document.getElementById("a4Minus"),
+      a4Plus: document.getElementById("a4Plus"),
+      a4Value: document.getElementById("a4Value"),
+      presetChips: Array.from(document.querySelectorAll(".preset-chip")),
+      micHelpBtn: document.getElementById("micHelpBtn"),
+      micHelpInlineBtn: document.getElementById("micHelpInlineBtn"),
+      installBtn: document.getElementById("installBtn"),
+      noteFr: document.getElementById("noteFr"),
+      noteEn: document.getElementById("noteEn"),
+      centsBadge: document.getElementById("centsBadge"),
+      gaugeCanvas: document.getElementById("gaugeCanvas"),
+      freqMeasured: document.getElementById("freqMeasured"),
+      freqTarget: document.getElementById("freqTarget"),
+      centsDetail: document.getElementById("centsDetail"),
+      micToggleBtn: document.getElementById("micToggleBtn"),
+      statusLine: document.getElementById("statusLine"),
+      refTones: document.getElementById("refTones"),
+      octDownBtn: document.getElementById("octDownBtn"),
+      centerAltoBtn: document.getElementById("centerAltoBtn"),
+      octUpBtn: document.getElementById("octUpBtn"),
+      activeNoteLabel: document.getElementById("activeNoteLabel"),
+      sustainBtn: document.getElementById("sustainBtn"),
+      stopAllBtn: document.getElementById("stopAllBtn"),
+      pianoScroll: document.getElementById("pianoScroll"),
+      pianoKeys: document.getElementById("pianoKeys"),
+      pianoScrubber: document.getElementById("pianoScrubber"),
+      scrollRangeLabel: document.getElementById("scrollRangeLabel"),
+      octaveMarks: document.getElementById("octaveMarks"),
+      modalBackdrop: document.getElementById("modalBackdrop"),
+      modalTitle: document.getElementById("modalTitle"),
+      modalBody: document.getElementById("modalBody"),
+      modalCloseBtn: document.getElementById("modalCloseBtn"),
+      modalOkBtn: document.getElementById("modalOkBtn"),
+      modalActionBtn: document.getElementById("modalActionBtn")
+    };
+
+    let audioCtx = null;
+    let analyser = null;
+    let timeBuffer = null;
+    let micStream = null;
+    let micSource = null;
+    let rafId = null;
+    let refOscNodes = null;
+
+    function ensureAudioContext() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) {
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function midiToFreq(midi, a4 = state.a4) {
+      return a4 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function freqToMidiFloat(freq, a4 = state.a4) {
+      return 69 + 12 * Math.log2(freq / a4);
+    }
+
+    function formatNote(midi) {
+      const pc = ((midi % 12) + 12) % 12;
+      const octave = Math.floor(midi / 12) - 1;
+      return {
+        fr: `${NOTE_NAMES_FR[pc]}${octave}`,
+        en: `${NOTE_NAMES_EN[pc]}${octave}`
+      };
+    }
+
+    /* Onglets */
+    function switchTab(tabName) {
+      state.tab = tabName;
+      const isTuner = tabName === "tuner";
+      dom.tabTuner.classList.toggle("active", isTuner);
+      dom.tabTuner.setAttribute("aria-selected", String(isTuner));
+      dom.tabPiano.classList.toggle("active", !isTuner);
+      dom.tabPiano.setAttribute("aria-selected", String(!isTuner));
+      dom.viewTuner.classList.toggle("active", isTuner);
+      dom.viewPiano.classList.toggle("active", !isTuner);
+
+      if (isTuner) {
+        drawGauge();
+      } else {
+        requestAnimationFrame(() => {
+          syncScrubberToScroll();
+        });
+      }
+    }
+
+    dom.tabTuner.addEventListener("click", () => switchTab("tuner"));
+    dom.tabPiano.addEventListener("click", () => switchTab("piano"));
+
+    /* Réglage La4 */
+    function setA4(val) {
+      const clamped = Math.max(415, Math.min(466, Math.round(val)));
+      state.a4 = clamped;
+      dom.a4Value.textContent = `${clamped} Hz`;
+      dom.presetChips.forEach((chip) => {
+        chip.classList.toggle("active", Number(chip.dataset.a4) === clamped);
+      });
+      if (state.pitch.freq) {
+        const midiFloat = freqToMidiFloat(state.pitch.freq, state.a4);
+        const nearest = Math.round(midiFloat);
+        state.pitch.targetFreq = midiToFreq(nearest, state.a4);
+        state.pitch.cents = (midiFloat - nearest) * 100;
+        updateTunerUI();
+      }
+      if (state.refPlayingMidi !== null) {
+        stopRefTone();
+      }
+    }
+
+    dom.a4Minus.addEventListener("click", () => setA4(state.a4 - 1));
+    dom.a4Plus.addEventListener("click", () => setA4(state.a4 + 1));
+    dom.presetChips.forEach((chip) => {
+      chip.addEventListener("click", () => setA4(Number(chip.dataset.a4)));
+    });
+
+    /* Modale */
+    let modalActionCallback = null;
+
+    function openModal(title, htmlContent, actionLabel = null, onAction = null) {
+      dom.modalTitle.textContent = title;
+      dom.modalBody.innerHTML = htmlContent;
+      modalActionCallback = onAction;
+      if (actionLabel && typeof onAction === "function") {
+        dom.modalActionBtn.textContent = actionLabel;
+        dom.modalActionBtn.style.display = "inline-flex";
+      } else {
+        dom.modalActionBtn.style.display = "none";
+      }
+      dom.modalBackdrop.classList.add("open");
+    }
+
+    function closeModal() {
+      dom.modalBackdrop.classList.remove("open");
+      modalActionCallback = null;
+    }
+
+    dom.modalCloseBtn.addEventListener("click", closeModal);
+    dom.modalOkBtn.addEventListener("click", closeModal);
+    dom.modalActionBtn.addEventListener("click", () => {
+      const fn = modalActionCallback;
+      closeModal();
+      if (fn) fn();
+    });
+    dom.modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === dom.modalBackdrop) closeModal();
+    });
+
+    function showMicHelpModal() {
+      openModal(
+        "Autoriser le microphone dans le navigateur",
+        `<ul>
+          <li><strong>Connexion sécurisée :</strong> l'accès au micro nécessite <strong>HTTPS</strong> ou <strong>localhost</strong> (évitez l'ouverture directe en <code>file://</code> si le navigateur bloque le micro).</li>
+          <li><strong>Chrome / Edge (Android & PC) :</strong> cliquez sur l'icône de cadenas ou de paramètres à gauche de l'adresse URL, puis activez <strong>Microphone</strong> et rechargez si besoin.</li>
+          <li><strong>Safari (iPhone / iPad) :</strong> touchez le bouton <strong>aA</strong> ou l'icône de page dans la barre d'adresse → <strong>Réglages du site web</strong> → <strong>Microphone</strong> → <strong>Autoriser</strong>.</li>
+          <li><strong>Firefox :</strong> cliquez sur l'icône de permissions dans la barre d'adresse pour effacer un éventuel blocage temporaire, puis réessayez.</li>
+        </ul>`,
+        "Tester le micro",
+        () => {
+          if (!state.micActive) startMicrophone();
+        }
+      );
+    }
+
+    dom.micHelpBtn.addEventListener("click", showMicHelpModal);
+    dom.micHelpInlineBtn.addEventListener("click", showMicHelpModal);
+
+    /* Installation bureau / écran d'accueil */
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      state.deferredInstallPrompt = e;
+    });
+
+    dom.installBtn.addEventListener("click", async () => {
+      if (state.deferredInstallPrompt) {
+        state.deferredInstallPrompt.prompt();
+        await state.deferredInstallPrompt.userChoice.catch(() => {});
+        state.deferredInstallPrompt = null;
+        return;
+      }
+      openModal(
+        "Installer l'application sur l'écran d'accueil / bureau",
+        `<ul>
+          <li><strong>Android / Chrome / Edge :</strong> ouvrez le menu <strong>⋮</strong> (ou <strong>⋯</strong>) du navigateur puis choisissez <strong>Installer l'application</strong> ou <strong>Ajouter à l'écran d'accueil</strong>.</li>
+          <li><strong>iPhone / iPad (Safari) :</strong> touchez le bouton <strong>Partager</strong> (carré avec flèche vers le haut) puis <strong>Sur l'écran d'accueil</strong>.</li>
+          <li><strong>Ordinateur :</strong> cliquez sur l'icône d'installation dans la barre d'adresse ou utilisez le menu du navigateur pour créer un raccourci d'application.</li>
+        </ul>`
+      );
+    });
+
+    /* Sons de référence */
+    const REF_NOTES = [
+      { label: "Mi2", midi: 40 },
+      { label: "La2", midi: 45 },
+      { label: "Ré3", midi: 50 },
+      { label: "Sol3", midi: 55 },
+      { label: "Si3", midi: 59 },
+      { label: "Mi4", midi: 64 },
+      { label: "La4 (440)", midi: 69 },
+      { label: "Do5", midi: 72 }
+    ];
+
+    function stopRefTone() {
+      if (refOscNodes) {
+        try {
+          refOscNodes.osc.stop();
+          refOscNodes.osc.disconnect();
+          refOscNodes.gain.disconnect();
+        } catch (_) {}
+        refOscNodes = null;
+      }
+      state.refPlayingMidi = null;
+      dom.refTones.querySelectorAll(".tone-btn").forEach((b) => b.classList.remove("playing"));
+    }
+
+    function toggleRefTone(midi, btnEl) {
+      if (state.refPlayingMidi === midi) {
+        stopRefTone();
+        return;
+      }
+      stopRefTone();
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(midiToFreq(midi, state.a4), ctx.currentTime);
+      gain.gain.setValueAtTime(0.001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.025);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      refOscNodes = { osc, gain };
+      state.refPlayingMidi = midi;
+      btnEl.classList.add("playing");
+    }
+
+    function buildRefTones() {
+      dom.refTones.innerHTML = "";
+      REF_NOTES.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.className = "tone-btn";
+        btn.textContent = item.label;
+        btn.addEventListener("click", () => toggleRefTone(item.midi, btn));
+        dom.refTones.appendChild(btn);
+      });
+    }
+
+    /* Détection de fréquence (Autocorrélation) */
+    function detectPitchAutocorrelation(buf, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) {
+        rms += buf[i] * buf[i];
+      }
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.012) return null;
+
+      const minLag = Math.floor(sampleRate / 1400);
+      const maxLag = Math.min(buf.length - 2, Math.floor(sampleRate / 55));
+      let bestLag = -1;
+      let bestCorr = 0;
+
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0;
+        let normA = 0;
+        let normB = 0;
+        for (let i = 0; i < buf.length - lag; i++) {
+          const a = buf[i];
+          const b = buf[i + lag];
+          corr += a * b;
+          normA += a * a;
+          normB += b * b;
+        }
+        const denom = Math.sqrt(normA * normB) || 1;
+        const normalized = corr / denom;
+        if (normalized > bestCorr) {
+          bestCorr = normalized;
+          bestLag = lag;
+        }
+      }
+
+      if (bestLag <= 0 || bestCorr < 0.85) return null;
+      return sampleRate / bestLag;
+    }
+
+    function updateTunerUI() {
+      const { freq, noteFr, noteEn, cents, targetFreq } = state.pitch;
+      dom.noteFr.textContent = noteFr;
+      dom.noteEn.textContent = noteEn;
+
+      if (!freq) {
+        dom.freqMeasured.textContent = "-- Hz";
+        dom.freqTarget.textContent = "-- Hz";
+        dom.centsDetail.textContent = "0.0 ¢";
+        dom.centsBadge.textContent = "0 cents";
+        dom.centsBadge.className = "cents-badge";
+      } else {
+        dom.freqMeasured.textContent = `${freq.toFixed(1)} Hz`;
+        dom.freqTarget.textContent = targetFreq ? `${targetFreq.toFixed(1)} Hz` : "-- Hz";
+        const rounded = Math.round(cents);
+        const sign = rounded > 0 ? "+" : "";
+        dom.centsDetail.textContent = `${cents >= 0 ? "+" : ""}${cents.toFixed(1)} ¢`;
+        dom.centsBadge.textContent = Math.abs(rounded) <= 4 ? "Juste (0¢)" : `${sign}${rounded} cents`;
+
+        dom.centsBadge.className = "cents-badge";
+        if (Math.abs(cents) <= 4) {
+          dom.centsBadge.classList.add("good");
+        } else if (cents < -4) {
+          dom.centsBadge.classList.add("low");
+        } else {
+          dom.centsBadge.classList.add("high");
+        }
+      }
+      drawGauge();
+    }
+
+    function drawGauge() {
+      const canvas = dom.gaugeCanvas;
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+
+      const ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h - 22;
+      const radius = Math.min(w * 0.42, h - 36);
+
+      // Arc de fond (-50 à +50 cents)
+      const startAngle = Math.PI * 1.15;
+      const endAngle = Math.PI * 1.85;
+
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, startAngle, endAngle);
+      ctx.stroke();
+
+      // Zone juste au centre
+      const goodSpan = (endAngle - startAngle) * 0.08;
+      const midAngle = (startAngle + endAngle) / 2;
+      ctx.strokeStyle = "rgba(34, 197, 94, 0.35)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, midAngle - goodSpan, midAngle + goodSpan);
+      ctx.stroke();
+
+      // Graduations
+      for (let c = -50; c <= 50; c += 10) {
+        const t = (c + 50) / 100;
+        const ang = startAngle + t * (endAngle - startAngle);
+        const inner = radius - (c % 25 === 0 ? 18 : 12);
+        const outer = radius - 4;
+        ctx.lineWidth = c === 0 ? 2.5 : 1.5;
+        ctx.strokeStyle = c === 0 ? "#22c55e" : "#64748b";
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+        ctx.lineTo(cx + Math.cos(ang) * outer, cy + Math.sin(ang) * outer);
+        ctx.stroke();
+      }
+
+      // Aiguille
+      const clampedCents = state.pitch.freq ? Math.max(-50, Math.min(50, state.pitch.cents)) : 0;
+      const needleAngle = startAngle + ((clampedCents + 50) / 100) * (endAngle - startAngle);
+
+      let needleColor = "#38bdf8";
+      if (state.pitch.freq) {
+        if (Math.abs(clampedCents) <= 4) needleColor = "#22c55e";
+        else if (clampedCents < -4) needleColor = "#f59e0b";
+        else needleColor = "#ef4444";
+      }
+
+      ctx.strokeStyle = needleColor;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(needleAngle) * (radius - 6), cy + Math.sin(needleAngle) * (radius - 6));
+      ctx.stroke();
+
+      ctx.fillStyle = needleColor;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function tunerLoop() {
+      if (!state.micActive || !analyser || !timeBuffer || !audioCtx) return;
+      analyser.getFloatTimeDomainData(timeBuffer);
+      const freq = detectPitchAutocorrelation(timeBuffer, audioCtx.sampleRate);
+
+      if (freq && freq >= 55 && freq <= 1400) {
+        const midiFloat = freqToMidiFloat(freq, state.a4);
+        const nearestMidi = Math.round(midiFloat);
+        const names = formatNote(nearestMidi);
+        state.pitch = {
+          freq,
+          noteFr: names.fr,
+          noteEn: names.en,
+          cents: (midiFloat - nearestMidi) * 100,
+          targetFreq: midiToFreq(nearestMidi, state.a4),
+          status: "detected"
         };
+      } else {
+        state.pitch.freq = null;
+        state.pitch.noteFr = "--";
+        state.pitch.noteEn = "--";
+        state.pitch.cents = 0;
+        state.pitch.targetFreq = null;
+      }
 
-        // --- RÉFÉRENCES DOM ---
-        const dom = {
-            tabTunerBtn: document.getElementById('tabTunerBtn'),
-            tabPianoBtn: document.getElementById('tabPianoBtn'),
-            tunerView: document.getElementById('tunerView'),
-            pianoView: document.getElementById('pianoView'),
+      updateTunerUI();
+      rafId = requestAnimationFrame(tunerLoop);
+    }
 
-            installAppBtn: document.getElementById('installAppBtn'),
-            installHelpModal: document.getElementById('installHelpModal'),
-            closeInstallHelpTopBtn: document.getElementById('closeInstallHelpTopBtn'),
-            closeInstallHelpBottomBtn: document.getElementById('closeInstallHelpBottomBtn'),
-
-            globalDecA4Btn: document.getElementById('globalDecA4Btn'),
-// ... existing code ... -->
-        function midiToFreq(midi, a4 = state.a4Ref) {
-            return a4 * Math.pow(2, (midi - 69) / 12);
+    async function startMicrophone() {
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx) {
+          dom.statusLine.textContent = "Web Audio non supporté sur cet appareil.";
+          return;
         }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          dom.statusLine.textContent = "Accès micro indisponible (vérifiez HTTPS ou le navigateur).";
+          showMicHelpModal();
+          return;
+        }
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+        micSource = ctx.createMediaStreamSource(micStream);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 4096;
+        timeBuffer = new Float32Array(analyser.fftSize);
+        micSource.connect(analyser);
 
-        // --- CONFIGURATION MANIFESTE PWA & ICÔNE D'INSTALLATION ---
-        function setupInstallableApp() {
+        state.micActive = true;
+        dom.micToggleBtn.textContent = "⏹ Arrêter le microphone";
+        dom.micToggleBtn.classList.add("listening");
+        dom.statusLine.textContent = "Écoute en cours — jouez une note près du microphone.";
+        tunerLoop();
+      } catch (err) {
+        state.micActive = false;
+        dom.micToggleBtn.textContent = "🎙️ Activer le microphone";
+        dom.micToggleBtn.classList.remove("listening");
+        dom.statusLine.textContent = "Microphone refusé ou indisponible. Cliquez sur « Aide ».";
+        showMicHelpModal();
+      }
+    }
+
+    function stopMicrophone() {
+      state.micActive = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+      }
+      if (micSource) {
+        try { micSource.disconnect(); } catch (_) {}
+        micSource = null;
+      }
+      dom.micToggleBtn.textContent = "🎙️ Activer le microphone";
+      dom.micToggleBtn.classList.remove("listening");
+      dom.statusLine.textContent = "Microphone arrêté.";
+      state.pitch.freq = null;
+      state.pitch.noteFr = "--";
+      state.pitch.noteEn = "--";
+      state.pitch.cents = 0;
+      state.pitch.targetFreq = null;
+      updateTunerUI();
+    }
+
+    dom.micToggleBtn.addEventListener("click", () => {
+      if (state.micActive) stopMicrophone();
+      else startMicrophone();
+    });
+
+    /* Piano & Synthèse */
+    function getWhiteKeyWidth() {
+      const val = getComputedStyle(document.documentElement).getPropertyValue("--white-key-w").trim();
+      return parseFloat(val) || 52;
+    }
+
+    function setKeyPressedVisual(midi, pressed) {
+      const el = dom.pianoKeys.querySelector(`[data-midi="${midi}"]`);
+      if (el) el.classList.toggle("pressed", pressed);
+    }
+
+    function updateActiveNoteLabel() {
+      const keys = Array.from(state.activeVoices.keys());
+      if (keys.length === 0) {
+        dom.activeNoteLabel.textContent = "Note : --";
+        return;
+      }
+      const lastMidi = keys[keys.length - 1];
+      const names = formatNote(lastMidi);
+      dom.activeNoteLabel.textContent = `Note : ${names.fr} (${names.en})`;
+    }
+
+    function stopMidiVoice(midi, immediate = false) {
+      const voice = state.activeVoices.get(midi);
+      if (!voice) return;
+      state.activeVoices.delete(midi);
+      state.sustainedMidis.delete(midi);
+      setKeyPressedVisual(midi, false);
+      voice.stop(immediate);
+      updateActiveNoteLabel();
+    }
+
+    function stopAllPianoVoices(immediate = false) {
+      Array.from(state.activeVoices.keys()).forEach((midi) => stopMidiVoice(midi, immediate));
+      state.sustainedMidis.clear();
+      state.pointerToMidi.clear();
+    }
+
+    function startMidiVoice(midi) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      // Évite les doublons si la note sonne déjà
+      if (state.activeVoices.has(midi)) {
+        stopMidiVoice(midi, true);
+      }
+
+      const now = ctx.currentTime;
+      const freq = midiToFreq(midi, state.a4);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = "triangle";
+      osc1.frequency.setValueAtTime(freq, now);
+
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      const osc2Gain = ctx.createGain();
+      osc2Gain.gain.setValueAtTime(0.18, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.24, now + 0.015);
+
+      osc1.connect(gain);
+      osc2.connect(osc2Gain);
+      osc2Gain.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+
+      let stopped = false;
+      const stopFn = (immediate = false) => {
+        if (stopped) return;
+        stopped = true;
+        const t = ctx.currentTime;
+        const releaseTime = immediate ? 0.015 : 0.07;
+        try {
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + releaseTime);
+          osc1.stop(t + releaseTime + 0.02);
+          osc2.stop(t + releaseTime + 0.02);
+          setTimeout(() => {
             try {
-                // Génération d'une icône PNG 192x192 via canvas pour Apple Touch Icon & Manifest
-                const iconCanvas = document.createElement('canvas');
-                iconCanvas.width = 192;
-                iconCanvas.height = 192;
-                const ictx = iconCanvas.getContext('2d');
+              osc1.disconnect();
+              osc2.disconnect();
+              osc2Gain.disconnect();
+              gain.disconnect();
+            } catch (_) {}
+          }, Math.ceil((releaseTime + 0.04) * 1000));
+        } catch (_) {}
+      };
 
-                // Fond dégradé bleu nuit
-                const grad = ictx.createLinearGradient(0, 0, 192, 192);
-                grad.addColorStop(0, '#1e3a8a');
-                grad.addColorStop(1, '#0f172a');
-                ictx.fillStyle = grad;
-                ictx.beginPath();
-                ictx.roundRect(0, 0, 192, 192, 38);
-                ictx.fill();
+      state.activeVoices.set(midi, { stop: stopFn });
+      setKeyPressedVisual(midi, true);
+      updateActiveNoteLabel();
+    }
 
-                // Dessin stylisé d'un diapason + touches de piano
-                ictx.strokeStyle = '#38bdf8';
-                ictx.lineWidth = 10;
-                ictx.lineCap = 'round';
-                ictx.beginPath();
-                ictx.moveTo(74, 42);
-                ictx.lineTo(74, 88);
-                ictx.arc(96, 88, 22, Math.PI, 0, true);
-                ictx.lineTo(118, 42);
-                ictx.moveTo(96, 110);
-                ictx.lineTo(96, 148);
-                ictx.stroke();
+    function handlePianoKeyDown(midi, pointerId) {
+      // En mode Sustain, recliquer sur une note déjà maintenue l'éteint
+      if (state.sustain && state.sustainedMidis.has(midi)) {
+        stopMidiVoice(midi, false);
+        return;
+      }
 
-                // Cercle de justesse vert
-                ictx.fillStyle = '#10b981';
-                ictx.beginPath();
-                ictx.arc(96, 56, 8, 0, Math.PI * 2);
-                ictx.fill();
+      if (pointerId !== undefined) {
+        state.pointerToMidi.set(pointerId, midi);
+      }
+      startMidiVoice(midi);
+      if (state.sustain) {
+        state.sustainedMidis.add(midi);
+      }
+    }
 
-                const pngDataUrl = iconCanvas.toDataURL('image/png');
+    function handlePianoPointerUp(pointerId) {
+      if (!state.pointerToMidi.has(pointerId)) return;
+      const midi = state.pointerToMidi.get(pointerId);
+      state.pointerToMidi.delete(pointerId);
 
-                // Apple Touch Icon (iOS)
-                const appleIcon = document.createElement('link');
-                appleIcon.rel = 'apple-touch-icon';
-                appleIcon.href = pngDataUrl;
-                document.head.appendChild(appleIcon);
+      // Si Sustain est actif, la note reste maintenue jusqu'au prochain clic dessus ou sur Stop
+      if (state.sustain && state.sustainedMidis.has(midi)) {
+        return;
+      }
+      stopMidiVoice(midi, false);
+    }
 
-                // Manifest Web App dynamique
-                const manifestObj = {
-                    name: 'Accordeur & Piano Studio',
-                    short_name: 'Accordeur',
-                    start_url: window.location.href,
-                    display: 'standalone',
-                    background_color: '#0b1120',
-                    theme_color: '#131c31',
-                    icons: [
-                        { src: pngDataUrl, sizes: '192x192', type: 'image/png' },
-                        { src: pngDataUrl, sizes: '512x512', type: 'image/png' }
-                    ]
-                };
-                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                const manifestLink = document.createElement('link');
-                manifestLink.rel = 'manifest';
-                manifestLink.href = URL.createObjectURL(blob);
-                document.head.appendChild(manifestLink);
-            } catch (e) {
-                // Ignore silencieusement si bloqué par un contexte sandbox strict
-            }
+    function buildPianoKeyboard() {
+      dom.pianoKeys.innerHTML = "";
+      dom.octaveMarks.innerHTML = "";
 
-            window.addEventListener('beforeinstallprompt', (e) => {
-                e.preventDefault();
-                state.deferredInstallPrompt = e;
-            });
+      const whiteW = getWhiteKeyWidth();
+      let whiteIndex = 0;
+      const whiteOffsets = new Map();
 
-            window.addEventListener('appinstalled', () => {
-                state.deferredInstallPrompt = null;
-                showBanner('info', 'Application installée :', 'L\'icône a été ajoutée sur votre écran.', false);
-            });
+      for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
+        const pc = ((midi % 12) + 12) % 12;
+        if (!IS_SHARP[pc]) {
+          whiteOffsets.set(midi, whiteIndex * whiteW);
+          whiteIndex++;
         }
-
-        function openInstallHelpModal() {
-            dom.installHelpModal.classList.remove('hidden');
-        }
-        function closeInstallHelpModal() {
-            dom.installHelpModal.classList.add('hidden');
-        }
-
-        dom.installAppBtn.addEventListener('click', async () => {
-            if (state.deferredInstallPrompt) {
-                try {
-                    state.deferredInstallPrompt.prompt();
-                    const choice = await state.deferredInstallPrompt.userChoice;
-                    if (choice && choice.outcome === 'accepted') {
-                        state.deferredInstallPrompt = null;
-                    }
-                    return;
-                } catch (e) {
-                    // Bascule vers la modale d'aide en cas d'échec
-                }
-            }
-            openInstallHelpModal();
-        });
-
-        dom.closeInstallHelpTopBtn.addEventListener('click', closeInstallHelpModal);
-        dom.closeInstallHelpBottomBtn.addEventListener('click', closeInstallHelpModal);
-        dom.installHelpModal.addEventListener('click', (e) => {
-            if (e.target === dom.installHelpModal) closeInstallHelpModal();
-        });
-
-        // --- BANNIÈRE & MODALE AIDE MICRO ---
-        function showBanner(type, title, message, withMicHelp = false) {
-            dom.statusBanner.classList.remove('hidden', 'info');
-            if (type === 'info') dom.statusBanner.classList.add('info');
-            dom.statusTitle.textContent = title;
-            dom.statusMessage.textContent = message;
-            dom.bannerHelpBtn.classList.toggle('hidden', !withMicHelp);
-        }
-
-        dom.closeBannerBtn.addEventListener('click', () => dom.statusBanner.classList.add('hidden'));
-
-        function openMicHelpModal() {
-            dom.micHelpModal.classList.remove('hidden');
-        }
-        function closeMicHelpModal() {
-            dom.micHelpModal.classList.add('hidden');
-        }
-
-        dom.openMicHelpHeaderBtn.addEventListener('click', openMicHelpModal);
-        dom.openMicHelpTunerBtn.addEventListener('click', openMicHelpModal);
-        dom.bannerHelpBtn.addEventListener('click', openMicHelpModal);
-        dom.closeMicHelpTopBtn.addEventListener('click', closeMicHelpModal);
-        dom.closeMicHelpBottomBtn.addEventListener('click', closeMicHelpModal);
-        dom.micHelpModal.addEventListener('click', (e) => {
-            if (e.target === dom.micHelpModal) closeMicHelpModal();
-        });
-        dom.testMicFromModalBtn.addEventListener('click', async () => {
-            closeMicHelpModal();
-            if (state.activeTab !== 'tuner') switchTab('tuner');
-            if (!state.isListening) await toggleMicrophone();
-        });
-
-        // --- NAVIGATION ONGLETS ---
-        function switchTab(tab) {
-            state.activeTab = tab;
-            const isTuner = tab === 'tuner';
-            dom.tabTunerBtn.classList.toggle('active', isTuner);
-            dom.tabPianoBtn.classList.toggle('active', !isTuner);
-            dom.tunerView.classList.toggle('hidden', !isTuner);
-            dom.pianoView.classList.toggle('hidden', isTuner);
-
-            if (isTuner) {
-                stopAllPianoNotes(true);
-                drawGauge(state.smoothedCents, state.isListening, Math.abs(state.smoothedCents) <= 4);
-            } else {
-                layoutPianoKeys();
-            }
-        }
-
-        dom.tabTunerBtn.addEventListener('click', () => switchTab('tuner'));
-        dom.tabPianoBtn.addEventListener('click', () => switchTab('piano'));
-
-        // --- DIAPASON GLOBAL LA4 (430 - 450 HZ) ---
-        function setA4Reference(newVal) {
-            const clamped = Math.max(430, Math.min(450, Math.round(newVal)));
-            state.a4Ref = clamped;
-            dom.globalA4Display.textContent = `${clamped} Hz`;
-            dom.a4Slider.value = clamped;
-
-            document.querySelectorAll('[data-a4]').forEach(btn => {
-                btn.classList.toggle('active', parseInt(btn.dataset.a4, 10) === clamped);
-            });
-
-            const a4Tag = document.getElementById('a4KeyFreqTag');
-            if (a4Tag) a4Tag.textContent = `${clamped}Hz`;
-
-            // Met à jour la hauteur en direct si des notes du piano sont maintenues
-            if (state.audioCtx) {
-                const now = state.audioCtx.currentTime;
-                state.activeVoices.forEach((voice, midi) => {
-                    const f = midiToFreq(midi, clamped);
-                    voice.osc1.frequency.setTargetAtTime(f, now, 0.02);
-                    voice.osc2.frequency.setTargetAtTime(f * 2, now, 0.02);
-                });
-            }
-        }
-
-        dom.globalDecA4Btn.addEventListener('click', () => setA4Reference(state.a4Ref - 1));
-        dom.globalIncA4Btn.addEventListener('click', () => setA4Reference(state.a4Ref + 1));
-        dom.openA4ModalBtn.addEventListener('click', () => dom.a4Drawer.classList.toggle('hidden'));
-        dom.closeA4DrawerBtn.addEventListener('click', () => dom.a4Drawer.classList.add('hidden'));
-        dom.a4Slider.addEventListener('input', (e) => setA4Reference(e.target.value));
-        document.querySelectorAll('[data-a4]').forEach(btn => {
-            btn.addEventListener('click', () => setA4Reference(btn.dataset.a4));
-        });
-
-        // =====================================================================
-        // MODULE 1 : ACCORDEUR CHROMATIQUE (AUTOCORRÉLATION NORMALISÉE + JAUGE)
-        // =====================================================================
-        function detectPitchNSDF(buffer, sampleRate) {
-            const size = buffer.length;
-            let rms = 0;
-            for (let i = 0; i < size; i++) {
-                rms += buffer[i] * buffer[i];
-            }
-            rms = Math.sqrt(rms / size);
-            if (rms < 0.012) return { freq: -1, rms };
-
-            const minLag = Math.floor(sampleRate / 1400);
-            const maxLag = Math.min(Math.floor(size / 2), Math.floor(sampleRate / 55));
-            const nsdf = new Float32Array(maxLag + 1);
-
-            for (let tau = minLag; tau <= maxLag; tau++) {
-                let acf = 0;
-                let divisor = 0;
-                for (let i = 0; i < size - tau; i++) {
-                    const a = buffer[i];
-                    const b = buffer[i + tau];
-                    acf += a * b;
-                    divisor += a * a + b * b;
-                }
-                nsdf[tau] = divisor > 0 ? (2 * acf) / divisor : 0;
-            }
-
-            // Recherche du premier maximum local significatif (> 0.80)
-            let bestTau = -1;
-            let bestVal = 0;
-            let inPositiveRegion = false;
-
-            for (let tau = minLag + 1; tau < maxLag; tau++) {
-                if (nsdf[tau] > 0) {
-                    inPositiveRegion = true;
-                    if (nsdf[tau] > nsdf[tau - 1] && nsdf[tau] >= nsdf[tau + 1]) {
-                        if (nsdf[tau] > bestVal) {
-                            bestVal = nsdf[tau];
-                            bestTau = tau;
-                        }
-                    }
-                } else if (inPositiveRegion && bestVal > 0.80) {
-                    break;
-                }
-            }
-
-            if (bestTau === -1 || bestVal < 0.72) return { freq: -1, rms };
-
-            // Interpolation parabolique sub-échantillon
-            const y1 = nsdf[bestTau - 1];
-            const y2 = nsdf[bestTau];
-            const y3 = nsdf[bestTau + 1];
-            const denom = 2 * (y1 - 2 * y2 + y3);
-            const delta = denom !== 0 ? (y1 - y3) / denom : 0;
-            const refinedTau = bestTau + delta;
-
-            return { freq: sampleRate / refinedTau, rms };
-        }
-
-        function drawGauge(cents, active, isInTune, waveform = null) {
-            const canvas = dom.gaugeCanvas;
-            const rect = canvas.getBoundingClientRect();
-            const dpr = window.devicePixelRatio || 1;
-            const w = Math.max(200, Math.floor(rect.width));
-            const h = Math.max(110, Math.floor(rect.height));
-
-            if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-                canvas.width = w * dpr;
-                canvas.height = h * dpr;
-            }
-
-            const ctx = canvas.getContext('2d');
-            ctx.save();
-            ctx.scale(dpr, dpr);
-            ctx.clearRect(0, 0, w, h);
-
-            // Oscilloscope subtil en arrière-plan
-            if (waveform && active) {
-                ctx.beginPath();
-                ctx.strokeStyle = isInTune ? 'rgba(16, 185, 129, 0.22)' : 'rgba(59, 130, 246, 0.22)';
-                ctx.lineWidth = 1.6;
-                const step = Math.max(1, Math.floor(waveform.length / w));
-                for (let x = 0; x < w; x++) {
-                    const v = waveform[x * step] || 0;
-                    const y = h * 0.52 + v * (h * 0.35);
-                    if (x === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                }
-                ctx.stroke();
-            }
-
-            const cx = w / 2;
-            const cy = h * 0.88;
-            const radius = Math.min(w * 0.43, h * 0.76);
-            const startAngle = Math.PI * 1.15;
-            const endAngle = Math.PI * 1.85;
-
-            // Arc de fond
-            ctx.beginPath();
-            ctx.arc(cx, cy, radius, startAngle, endAngle);
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-            ctx.lineWidth = 10;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            // Zone verte centrale (±4 cents)
-            const centerAngle = Math.PI * 1.5;
-            const tuneSpan = ((endAngle - startAngle) / 100) * 4;
-            ctx.beginPath();
-            ctx.arc(cx, cy, radius, centerAngle - tuneSpan, centerAngle + tuneSpan);
-            ctx.strokeStyle = isInTune && active ? '#10b981' : 'rgba(16, 185, 129, 0.45)';
-            ctx.lineWidth = 12;
-            ctx.stroke();
-
-            // Graduations -50 à +50 cents
-            for (let c = -50; c <= 50; c += 10) {
-                const ratio = (c + 50) / 100;
-                const ang = startAngle + ratio * (endAngle - startAngle);
-                const isZero = c === 0;
-                const rInner = radius - (isZero ? 18 : 12);
-                const rOuter = radius + 6;
-
-                ctx.beginPath();
-                ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
-                ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
-                ctx.strokeStyle = isZero ? '#34d399' : 'rgba(255, 255, 255, 0.32)';
-                ctx.lineWidth = isZero ? 3 : 1.5;
-                ctx.stroke();
-
-                if (c % 20 === 0 || isZero) {
-                    const rText = radius - 28;
-                    ctx.fillStyle = isZero ? '#34d399' : '#94a3b8';
-                    ctx.font = 'bold 11px ui-monospace, monospace';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(c > 0 ? `+${c}` : `${c}`, cx + Math.cos(ang) * rText, cy + Math.sin(ang) * rText);
-                }
-            }
-
-            // Aiguille
-            const clampedCents = Math.max(-50, Math.min(50, cents));
-            const needleRatio = (clampedCents + 50) / 100;
-            const needleAngle = startAngle + needleRatio * (endAngle - startAngle);
-            let needleColor = '#64748b';
-            if (active) {
-                if (isInTune) needleColor = '#10b981';
-                else if (clampedCents < 0) needleColor = '#f59e0b';
-                else needleColor = '#ef4444';
-            }
-
-            ctx.beginPath();
-            ctx.moveTo(cx, cy);
-            ctx.lineTo(cx + Math.cos(needleAngle) * (radius - 6), cy + Math.sin(needleAngle) * (radius - 6));
-            ctx.strokeStyle = needleColor;
-            ctx.lineWidth = 4;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            // Pivot central
-            ctx.beginPath();
-            ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-            ctx.fillStyle = needleColor;
-            ctx.fill();
-
-            ctx.restore();
-        }
-
-        function updateTunerUI(freq, rms, buffer) {
-            if (freq > 0) {
-                state.silenceFrames = 0;
-                state.smoothedFreq = state.smoothedFreq === 0 ? freq : state.smoothedFreq * 0.72 + freq * 0.28;
-
-                const midiFloat = 69 + 12 * Math.log2(state.smoothedFreq / state.a4Ref);
-                const midiNearest = Math.round(midiFloat);
-                const cents = (midiFloat - midiNearest) * 100;
-                state.smoothedCents = state.smoothedCents * 0.65 + cents * 0.35;
-
-                const noteIndex = ((midiNearest % 12) + 12) % 12;
-                const octave = Math.floor(midiNearest / 12) - 1;
-                const targetFreq = midiToFreq(midiNearest, state.a4Ref);
-                const roundedCents = Math.round(state.smoothedCents);
-                const isInTune = Math.abs(state.smoothedCents) <= 4;
-
-                dom.noteFrDisplay.textContent = NOTES_FR_BASE[noteIndex];
-                dom.noteSharpDisplay.textContent = NOTES_SHARP[noteIndex];
-                dom.octaveDisplay.textContent = octave;
-                dom.noteIntlDisplay.textContent = `${NOTES_INTL[noteIndex]}${octave}`;
-
-                dom.measuredFreqDisplay.textContent = `${state.smoothedFreq.toFixed(1)} Hz`;
-                dom.targetFreqDisplay.textContent = `${targetFreq.toFixed(1)} Hz`;
-                dom.centsDisplay.textContent = `${roundedCents > 0 ? '+' : ''}${roundedCents} ct`;
-                dom.signalLevelText.textContent = `Signal ${Math.min(100, Math.round(rms * 450))}%`;
-
-                // États visuels
-                dom.tunerCard.classList.remove('in-tune', 'too-flat', 'too-sharp');
-                dom.tuningStatusBadge.classList.remove('in-tune', 'too-flat', 'too-sharp');
-                dom.flatIndicator.classList.remove('active-flat');
-                dom.inTuneIndicator.classList.remove('active-tune');
-                dom.sharpIndicator.classList.remove('active-sharp');
-
-                if (isInTune) {
-                    dom.tunerCard.classList.add('in-tune');
-                    dom.tuningStatusBadge.classList.add('in-tune');
-                    dom.tuningStatusBadge.textContent = 'Accordé ✓';
-                    dom.inTuneIndicator.classList.add('active-tune');
-                } else if (state.smoothedCents < 0) {
-                    dom.tunerCard.classList.add('too-flat');
-                    dom.tuningStatusBadge.classList.add('too-flat');
-                    dom.tuningStatusBadge.textContent = 'Trop bas ♭';
-                    dom.flatIndicator.classList.add('active-flat');
-                } else {
-                    dom.tunerCard.classList.add('too-sharp');
-                    dom.tuningStatusBadge.classList.add('too-sharp');
-                    dom.tuningStatusBadge.textContent = 'Trop haut ♯';
-                    dom.sharpIndicator.classList.add('active-sharp');
-                }
-
-                drawGauge(state.smoothedCents, true, isInTune, buffer);
-            } else {
-                state.silenceFrames++;
-                dom.signalLevelText.textContent = 'Écoute...';
-                if (state.silenceFrames > 25) {
-                    state.smoothedFreq = 0;
-                    state.smoothedCents *= 0.85;
-                    dom.tunerCard.classList.remove('in-tune', 'too-flat', 'too-sharp');
-                    dom.tuningStatusBadge.classList.remove('in-tune', 'too-flat', 'too-sharp');
-                    dom.tuningStatusBadge.textContent = 'Jouez une note';
-                    dom.flatIndicator.classList.remove('active-flat');
-                    dom.inTuneIndicator.classList.remove('active-tune');
-                    dom.sharpIndicator.classList.remove('active-sharp');
-                }
-                drawGauge(state.smoothedCents, false, false, buffer);
-            }
-        }
-
-        function tunerLoop() {
-            if (!state.isListening || !state.analyser || !state.audioCtx) return;
-            const buffer = new Float32Array(state.analyser.fftSize);
-            state.analyser.getFloatTimeDomainData(buffer);
-            const { freq, rms } = detectPitchNSDF(buffer, state.audioCtx.sampleRate);
-            updateTunerUI(freq, rms, buffer);
-            state.rafId = requestAnimationFrame(tunerLoop);
-        }
-
-        async function toggleMicrophone() {
-            if (state.isListening) {
-                stopMicrophone();
-                return;
-            }
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showBanner('error', 'Micro indisponible :', 'Page non sécurisée (HTTPS requis) ou navigateur incompatible.', true);
-                return;
-            }
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false }
-                });
-                const ctx = await ensureAudioContext();
-                state.mediaStream = stream;
-                const source = ctx.createMediaStreamSource(stream);
-                state.analyser = ctx.createAnalyser();
-                state.analyser.fftSize = 4096;
-                source.connect(state.analyser);
-
-                state.isListening = true;
-                state.smoothedFreq = 0;
-                state.smoothedCents = 0;
-                state.silenceFrames = 0;
-
-                dom.micToggleBtn.classList.add('listening');
-                dom.micDot.classList.add('pulse');
-                dom.micBtnText.textContent = 'Arrêter le micro';
-                dom.statusBanner.classList.add('hidden');
-
-                tunerLoop();
-            } catch (err) {
-                const reason = err && err.name === 'NotFoundError'
-                    ? 'Aucun microphone détecté sur cet appareil.'
-                    : 'Accès au microphone bloqué ou refusé.';
-                showBanner('error', 'Micro bloqué :', reason, true);
-            }
-        }
-
-        function stopMicrophone() {
-            state.isListening = false;
-            if (state.rafId) cancelAnimationFrame(state.rafId);
-            if (state.mediaStream) {
-                state.mediaStream.getTracks().forEach(t => t.stop());
-                state.mediaStream = null;
-            }
-            dom.micToggleBtn.classList.remove('listening');
-            dom.micDot.classList.remove('pulse');
-            dom.micBtnText.textContent = 'Activer le microphone';
-            dom.tuningStatusBadge.classList.remove('in-tune', 'too-flat', 'too-sharp');
-            dom.tuningStatusBadge.textContent = 'En attente';
-            dom.signalLevelText.textContent = 'Micro coupé';
-            dom.tunerCard.classList.remove('in-tune', 'too-flat', 'too-sharp');
-            drawGauge(0, false, false);
-        }
-
-        dom.micToggleBtn.addEventListener('click', toggleMicrophone);
-
-        // =====================================================================
-        // MODULE 2 : PIANO 7 OCTAVES (DO1 À DO8) + SUSTAIN INDIVIDUEL AU RECLIC
-        // =====================================================================
-        function buildPianoKeyboard() {
-            dom.pianoKeyboard.innerHTML = '';
-            let whiteIndex = 0;
-
-            for (let midi = PIANO_START_MIDI; midi <= PIANO_END_MIDI; midi++) {
-                const noteIdx = midi % 12;
-                const octave = Math.floor(midi / 12) - 1;
-                const isBlack = IS_BLACK_KEY[noteIdx];
-                const noteFr = NOTES_FR[noteIdx];
-                const noteIntl = NOTES_INTL[noteIdx];
-
-                const keyEl = document.createElement('div');
-                keyEl.dataset.midi = midi;
-
-                if (!isBlack) {
-                    const isA4 = (midi === 69);
-                    keyEl.className = `white-key ${isA4 ? 'is-a4' : ''}`;
-                    keyEl.dataset.whiteIndex = whiteIndex;
-                    keyEl.innerHTML = `
-                        ${isA4 ? `<span id="a4KeyFreqTag" class="a4-freq-badge">${state.a4Ref}Hz</span>` : ''}
-                        <span class="key-note-fr">${noteFr}${octave}</span>
-                        <span class="key-note-intl">${noteIntl}${octave}</span>
-                    `;
-                    whiteIndex++;
-                } else {
-                    keyEl.className = 'black-key';
-                    keyEl.dataset.anchorWhiteIndex = whiteIndex - 1;
-                    keyEl.innerHTML = `
-                        <span class="key-note-fr">${noteFr}</span>
-                        <span class="key-note-intl">${noteIntl}</span>
-                    `;
-                }
-
-                dom.pianoKeyboard.appendChild(keyEl);
-            }
-            layoutPianoKeys();
-        }
-
-        function layoutPianoKeys() {
-            const isLandscape = window.innerWidth > window.innerHeight;
-            const targetVisibleWhites = isLandscape ? 14 : 8;
-            const viewportWidth = dom.pianoViewport.clientWidth || window.innerWidth - 28;
-            const whiteW = Math.max(44, Math.min(72, Math.floor(viewportWidth / targetVisibleWhites)));
-            state.whiteKeyWidth = whiteW;
-
-            const blackW = Math.round(whiteW * 0.62);
-            dom.pianoKeyboard.style.width = `${TOTAL_WHITE_KEYS * whiteW}px`;
-
-            const keys = dom.pianoKeyboard.children;
-            for (let i = 0; i < keys.length; i++) {
-                const el = keys[i];
-                if (el.classList.contains('white-key')) {
-                    const idx = parseInt(el.dataset.whiteIndex, 10);
-                    el.style.left = `${idx * whiteW}px`;
-                    el.style.width = `${whiteW}px`;
-                } else {
-                    const anchorIdx = parseInt(el.dataset.anchorWhiteIndex, 10);
-                    el.style.left = `${(anchorIdx + 1) * whiteW - blackW / 2}px`;
-                    el.style.width = `${blackW}px`;
-                }
-            }
-            updateScrollbarFromViewport();
-        }
-
-        async function triggerPianoNoteOn(midi) {
-            // Sécurité anti-empilement : si une instance existe déjà pour cette note, on la coupe net avant de relancer
-            if (state.activeVoices.has(midi)) {
-                stopNoteImmediately(midi);
-            }
-
-            const ctx = await ensureAudioContext();
-            const now = ctx.currentTime;
-            const freq = midiToFreq(midi, state.a4Ref);
-
-            const osc1 = ctx.createOscillator();
-            const osc2 = ctx.createOscillator();
-            const subGain = ctx.createGain();
-            const filter = ctx.createBiquadFilter();
-            const gain = ctx.createGain();
-
-            osc1.type = 'triangle';
-            osc1.frequency.setValueAtTime(freq, now);
-
-            osc2.type = 'sine';
-            osc2.frequency.setValueAtTime(freq * 2, now);
-            subGain.gain.setValueAtTime(0.22, now);
-
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(Math.min(4500, freq * 5), now);
-            filter.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 2.2), now + 1.2);
-
-            gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.16, now + 0.35);
-
-            osc1.connect(filter);
-            osc2.connect(subGain);
-            subGain.connect(filter);
-            filter.connect(gain);
-            gain.connect(ctx.destination);
-
-            osc1.start(now);
-            osc2.start(now);
-
-            const voice = { osc1, osc2, subGain, gain, filter, released: false };
-            state.activeVoices.set(midi, voice);
-
-            const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
-            if (keyEl) keyEl.classList.add('active');
-
-            const noteIdx = midi % 12;
-            const octave = Math.floor(midi / 12) - 1;
-            if (dom.pianoLastNoteDisplay) {
-                dom.pianoLastNoteDisplay.textContent = `${NOTES_FR[noteIdx]}${octave} (${NOTES_INTL[noteIdx]}${octave}) • ${freq.toFixed(1)} Hz`;
-            }
-        }
-
-        function stopNoteImmediately(midi) {
-            const voice = state.activeVoices.get(midi);
-            if (!voice) return;
-            state.activeVoices.delete(midi);
-
-            const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
-            if (keyEl) keyEl.classList.remove('active');
-
-            try {
-                if (state.audioCtx) {
-                    const now = state.audioCtx.currentTime;
-                    voice.gain.gain.cancelScheduledValues(now);
-                    voice.gain.gain.setValueAtTime(0.0001, now);
-                    voice.osc1.stop(now + 0.01);
-                    voice.osc2.stop(now + 0.01);
-                } else {
-                    voice.osc1.stop();
-                    voice.osc2.stop();
-                }
-            } catch (e) {}
-
-            setTimeout(() => {
-                try {
-                    voice.osc1.disconnect();
-                    voice.osc2.disconnect();
-                    voice.subGain.disconnect();
-                    voice.filter.disconnect();
-                    voice.gain.disconnect();
-                } catch (e) {}
-            }, 30);
-        }
-
-        function triggerPianoNoteOff(midi, forceImmediate = false) {
-            if (state.sustain && !forceImmediate) return;
-            const voice = state.activeVoices.get(midi);
-            if (!voice) return;
-
-            // Retrait immédiat de la carte des voix actives et extinction visuelle de la touche
-            state.activeVoices.delete(midi);
-            const keyEl = dom.pianoKeyboard.querySelector(`[data-midi="${midi}"]`);
-            if (keyEl) keyEl.classList.remove('active');
-
-            if (!state.audioCtx || forceImmediate) {
-                try {
-                    voice.osc1.stop();
-                    voice.osc2.stop();
-                    voice.osc1.disconnect();
-                    voice.osc2.disconnect();
-                    voice.gain.disconnect();
-                } catch (e) {}
-                return;
-            }
-
-            const now = state.audioCtx.currentTime;
-            const releaseTime = 0.06; // Relâchement net de 60 ms sans traînée infinie
-
-            try {
-                voice.gain.gain.cancelScheduledValues(now);
-                voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
-                voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + releaseTime);
-                voice.osc1.stop(now + releaseTime + 0.015);
-                voice.osc2.stop(now + releaseTime + 0.015);
-            } catch (e) {}
-
-            setTimeout(() => {
-                try {
-                    voice.osc1.disconnect();
-                    voice.osc2.disconnect();
-                    voice.subGain.disconnect();
-                    voice.filter.disconnect();
-                    voice.gain.disconnect();
-                } catch (e) {}
-            }, 120);
-        }
-
-        function stopAllPianoNotes(force = true) {
-            Array.from(state.activeVoices.keys()).forEach(midi => stopNoteImmediately(midi));
-            dom.pianoKeyboard.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
-            state.activePointers.clear();
-            state.toggledOffInGesture.clear();
-        }
-
-        function getMidiAtPoint(clientX, clientY) {
-            const el = document.elementFromPoint(clientX, clientY);
-            if (!el) return null;
-            const keyEl = el.closest('[data-midi]');
-            return keyEl ? parseInt(keyEl.dataset.midi, 10) : null;
-        }
-
-        // Toggle individuel : en mode Sustain, rappuyer sur une touche déjà allumée l'arrête
-        function handleKeyPressDown(midi) {
-            if (midi === null) return;
-            if (state.sustain && state.activeVoices.has(midi)) {
-                stopNoteImmediately(midi);
-                state.toggledOffInGesture.add(midi);
-            } else {
-                state.toggledOffInGesture.delete(midi);
-                triggerPianoNoteOn(midi);
-            }
-        }
-
-        function syncPointersToVoices() {
-            const neededMidis = new Set(state.activePointers.values());
-
-            if (!state.sustain) {
-                Array.from(state.activeVoices.keys()).forEach(midi => {
-                    if (!neededMidis.has(midi)) {
-                        triggerPianoNoteOff(midi, false);
-                    }
-                });
-            }
-
-            neededMidis.forEach(midi => {
-                if (midi !== null && !state.activeVoices.has(midi) && !state.toggledOffInGesture.has(midi)) {
-                    triggerPianoNoteOn(midi);
-                }
-            });
-
-            Array.from(state.toggledOffInGesture).forEach(midi => {
-                if (!neededMidis.has(midi)) {
-                    state.toggledOffInGesture.delete(midi);
-                }
-            });
-        }
-
-        // Gestion unifiée Pointer Events (souris + tactile multi-doigts + stylet)
-        dom.pianoKeyboard.addEventListener('pointerdown', (e) => {
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
+      }
+
+      dom.pianoKeys.style.width = `${whiteIndex * whiteW}px`;
+
+      for (let midi = MIDI_MIN; midi <= MIDI_MAX; midi++) {
+        const pc = ((midi % 12) + 12) % 12;
+        const octave = Math.floor(midi / 12) - 1;
+        const names = formatNote(midi);
+
+        if (!IS_SHARP[pc]) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "white-key" + (midi === ALTO_A4_MIDI ? " alto-a4" : "");
+          btn.dataset.midi = String(midi);
+
+          const mainLabel = document.createElement("span");
+          mainLabel.textContent = names.fr;
+          const subLabel = document.createElement("span");
+          subLabel.className = "key-sub";
+          subLabel.textContent = names.en;
+
+          btn.appendChild(mainLabel);
+          btn.appendChild(subLabel);
+
+          if (midi === ALTO_A4_MIDI) {
+            const tag = document.createElement("span");
+            tag.className = "alto-tag";
+            tag.textContent = "ALTI · 440";
+            btn.appendChild(tag);
+          }
+
+          btn.addEventListener("pointerdown", (e) => {
             e.preventDefault();
-            const midi = getMidiAtPoint(e.clientX, e.clientY);
-            if (midi !== null) {
-                state.activePointers.set(e.pointerId, midi);
-                handleKeyPressDown(midi);
-                syncPointersToVoices();
-            }
-        });
+            handlePianoKeyDown(midi, e.pointerId);
+          });
 
-        window.addEventListener('pointermove', (e) => {
-            if (!state.activePointers.has(e.pointerId)) return;
-            const prevMidi = state.activePointers.get(e.pointerId);
-            const midi = getMidiAtPoint(e.clientX, e.clientY);
-            if (midi !== null) {
-                state.activePointers.set(e.pointerId, midi);
-                if (midi !== prevMidi) {
-                    handleKeyPressDown(midi);
-                }
-            } else {
-                state.activePointers.delete(e.pointerId);
-            }
-            syncPointersToVoices();
-        });
+          dom.pianoKeys.appendChild(btn);
 
-        function releasePointer(e) {
-            if (!state.activePointers.has(e.pointerId)) return;
-            state.activePointers.delete(e.pointerId);
-            syncPointersToVoices();
-        }
+          if (pc === 0) {
+            const markBtn = document.createElement("button");
+            markBtn.type = "button";
+            markBtn.textContent = `${names.fr}`;
+            markBtn.title = `Aller à ${names.fr} (${names.en})`;
+            markBtn.addEventListener("click", () => scrollToMidi(midi));
+            dom.octaveMarks.appendChild(markBtn);
+          }
+        } else {
+          const prevWhiteX = whiteOffsets.get(midi - 1) ?? 0;
+          const blackW = whiteW * 0.62;
+          const leftPos = prevWhiteX + whiteW - blackW / 2;
 
-        window.addEventListener('pointerup', releasePointer);
-        window.addEventListener('pointercancel', releasePointer);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "black-key";
+          btn.style.left = `${leftPos}px`;
+          btn.dataset.midi = String(midi);
+          btn.textContent = names.en;
 
-        // Sécurité absolue : si l'utilisateur change d'application ou perd le focus
-        window.addEventListener('blur', () => {
-            state.activePointers.clear();
-            if (!state.sustain) stopAllPianoNotes(true);
-        });
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                state.activePointers.clear();
-                if (!state.sustain) stopAllPianoNotes(true);
-            }
-        });
-
-        dom.sustainToggleBtn.addEventListener('click', () => {
-            state.sustain = !state.sustain;
-            dom.sustainToggleBtn.setAttribute('aria-pressed', state.sustain);
-            dom.sustainToggleBtn.classList.toggle('sustain-active', state.sustain);
-            if (!state.sustain) stopAllPianoNotes(true);
-        });
-        dom.panicStopBtn.addEventListener('click', () => stopAllPianoNotes(true));
-
-        // =====================================================================
-        // ASCENSEUR TACTILE HORIZONTAL SYNCHRONISÉ (C1 À C8)
-        // =====================================================================
-        function updateScrollbarFromViewport() {
-            const vp = dom.pianoViewport;
-            const track = dom.pianoScrollbarTrack;
-            const thumb = dom.pianoScrollbarThumb;
-            if (!vp || !track || !thumb || vp.scrollWidth === 0) return;
-
-            const trackW = track.clientWidth;
-            const visibleRatio = Math.min(1, vp.clientWidth / vp.scrollWidth);
-            const thumbW = Math.max(44, Math.floor(trackW * visibleRatio));
-            const maxScroll = Math.max(1, vp.scrollWidth - vp.clientWidth);
-            const scrollRatio = vp.scrollLeft / maxScroll;
-            const maxThumbLeft = Math.max(0, trackW - thumbW - 4);
-
-            thumb.style.width = `${thumbW}px`;
-            thumb.style.left = `${2 + scrollRatio * maxThumbLeft}px`;
-
-            const startWhite = Math.floor(vp.scrollLeft / state.whiteKeyWidth);
-            const endWhite = Math.min(TOTAL_WHITE_KEYS - 1, Math.floor((vp.scrollLeft + vp.clientWidth) / state.whiteKeyWidth));
-            const startOct = 1 + Math.floor(startWhite / 7);
-            const endOct = 1 + Math.floor(endWhite / 7);
-            dom.visibleRangeLabel.textContent = startOct === endOct ? `Octave ${startOct}` : `Octaves ${startOct} – ${endOct}`;
-        }
-
-        dom.pianoViewport.addEventListener('scroll', updateScrollbarFromViewport, { passive: true });
-
-        function setScrollFromTrackX(clientX) {
-            const trackRect = dom.pianoScrollbarTrack.getBoundingClientRect();
-            const thumbW = dom.pianoScrollbarThumb.offsetWidth;
-            const usableW = Math.max(1, trackRect.width - thumbW - 4);
-            const relX = Math.max(0, Math.min(usableW, clientX - trackRect.left - thumbW / 2));
-            const ratio = relX / usableW;
-            const maxScroll = Math.max(0, dom.pianoViewport.scrollWidth - dom.pianoViewport.clientWidth);
-            dom.pianoViewport.scrollLeft = ratio * maxScroll;
-        }
-
-        let isDraggingScrollbar = false;
-        dom.pianoScrollbarTrack.addEventListener('touchstart', (e) => {
+          btn.addEventListener("pointerdown", (e) => {
             e.preventDefault();
-            isDraggingScrollbar = true;
-            setScrollFromTrackX(e.touches[0].clientX);
-        }, { passive: false });
-        dom.pianoScrollbarTrack.addEventListener('touchmove', (e) => {
-            if (!isDraggingScrollbar) return;
-            e.preventDefault();
-            setScrollFromTrackX(e.touches[0].clientX);
-        }, { passive: false });
-        dom.pianoScrollbarTrack.addEventListener('touchend', () => { isDraggingScrollbar = false; });
+            e.stopPropagation();
+            handlePianoKeyDown(midi, e.pointerId);
+          });
 
-        dom.pianoScrollbarTrack.addEventListener('mousedown', (e) => {
-            isDraggingScrollbar = true;
-            setScrollFromTrackX(e.clientX);
-        });
-        window.addEventListener('mousemove', (e) => {
-            if (isDraggingScrollbar) setScrollFromTrackX(e.clientX);
-        });
-        window.addEventListener('mouseup', () => { isDraggingScrollbar = false; });
-
-        function scrollPianoSmooth(targetScrollLeft) {
-            dom.pianoViewport.scrollTo({
-                left: Math.max(0, Math.min(dom.pianoViewport.scrollWidth - dom.pianoViewport.clientWidth, targetScrollLeft)),
-                behavior: 'smooth'
-            });
+          dom.pianoKeys.appendChild(btn);
         }
+      }
+    }
 
-        function scrollToWhiteKeyCenter(whiteIndex) {
-            const targetX = whiteIndex * state.whiteKeyWidth - dom.pianoViewport.clientWidth / 2;
-            scrollPianoSmooth(targetX);
-        }
+    window.addEventListener("pointerup", (e) => handlePianoPointerUp(e.pointerId));
+    window.addEventListener("pointercancel", (e) => handlePianoPointerUp(e.pointerId));
+    window.addEventListener("blur", () => stopAllPianoVoices(true));
 
-        dom.octDownBtn.addEventListener('click', () => scrollPianoSmooth(dom.pianoViewport.scrollLeft - state.whiteKeyWidth * 7));
-        dom.octUpBtn.addEventListener('click', () => scrollPianoSmooth(dom.pianoViewport.scrollLeft + state.whiteKeyWidth * 7));
-        dom.jumpC2Btn.addEventListener('click', () => scrollToWhiteKeyCenter(10.5));
-        dom.centerA4Btn.addEventListener('click', () => scrollToWhiteKeyCenter(24.5));
-        dom.jumpC6Btn.addEventListener('click', () => scrollToWhiteKeyCenter(38.5));
+    /* Ascenseur & centrage sur le La4 (Alti) */
+    function getApproximateMidiForKey(midi) {
+      const whiteW = getWhiteKeyWidth();
+      const whiteCountBefore = Math.max(0, Math.floor((midi - MIDI_MIN) * (7 / 12)));
+      return whiteCountBefore * whiteW;
+    }
 
-        // --- INITIALISATION & REDIMENSIONNEMENT ---
-        window.addEventListener('resize', () => {
-            if (state.activeTab === 'tuner') {
-                drawGauge(state.smoothedCents, state.isListening, Math.abs(state.smoothedCents) <= 4);
-            } else {
-                layoutPianoKeys();
-            }
-        });
+    function scrollToMidi(midi, center = true) {
+      const maxScroll = Math.max(0, dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth);
+      if (maxScroll <= 0) return;
+      const targetX = getApproximateMidiForKey(midi);
+      const desired = center ? targetX - dom.pianoScroll.clientWidth / 2 + getWhiteKeyWidth() / 2 : targetX;
+      dom.pianoScroll.scrollLeft = Math.max(0, Math.min(maxScroll, desired));
+      syncScrubberToScroll();
+    }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            setupInstallableApp();
-            drawGauge(0, false, false);
-            buildPianoKeyboard();
-            const initialX = 24.5 * state.whiteKeyWidth - (dom.pianoViewport.clientWidth || window.innerWidth) / 2;
-            dom.pianoViewport.scrollLeft = Math.max(0, initialX);
-            updateScrollbarFromViewport();
-        });
-    </script>
+    function syncScrubberToScroll() {
+      const maxScroll = Math.max(0, dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth);
+      if (maxScroll <= 0) {
+        dom.pianoScrubber.value = 500;
+        return;
+      }
+      const ratio = dom.pianoScroll.scrollLeft / maxScroll;
+      dom.pianoScrubber.value = String(Math.round(ratio * 1000));
+
+      const centerX = dom.pianoScroll.scrollLeft + dom.pianoScroll.clientWidth / 2;
+      const whiteIndex = Math.round(centerX / getWhiteKeyWidth());
+      const approxMidi = Math.max(MIDI_MIN, Math.min(MIDI_MAX, MIDI_MIN + Math.round(whiteIndex * (12 / 7))));
+      const names = formatNote(approxMidi);
+      dom.scrollRangeLabel.textContent = `Centre : ${names.fr} (${names.en})`;
+    }
+
+    dom.pianoScrubber.addEventListener("input", () => {
+      const maxScroll = Math.max(0, dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth);
+      const ratio = Number(dom.pianoScrubber.value) / 1000;
+      dom.pianoScroll.scrollLeft = ratio * maxScroll;
+      syncScrubberToScroll();
+    });
+
+    dom.pianoScroll.addEventListener("scroll", syncScrubberToScroll, { passive: true });
+
+    dom.octDownBtn.addEventListener("click", () => {
+      const maxScroll = Math.max(0, dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth);
+      const step = getWhiteKeyWidth() * 7;
+      dom.pianoScroll.scrollLeft = Math.max(0, dom.pianoScroll.scrollLeft - step);
+      syncScrubberToScroll();
+    });
+
+    dom.octUpBtn.addEventListener("click", () => {
+      const maxScroll = Math.max(0, dom.pianoScroll.scrollWidth - dom.pianoScroll.clientWidth);
+      const step = getWhiteKeyWidth() * 7;
+      dom.pianoScroll.scrollLeft = Math.min(maxScroll, dom.pianoScroll.scrollLeft + step);
+      syncScrubberToScroll();
+    });
+
+    dom.centerAltoBtn.addEventListener("click", () => {
+      scrollToMidi(ALTO_A4_MIDI, true);
+    });
+
+    dom.sustainBtn.addEventListener("click", () => {
+      state.sustain = !state.sustain;
+      dom.sustainBtn.classList.toggle("active", state.sustain);
+      dom.sustainBtn.textContent = state.sustain ? "🦶 Sustain : ON" : "🦶 Sustain : OFF";
+      if (!state.sustain) {
+        stopAllPianoVoices(false);
+      }
+    });
+
+    dom.stopAllBtn.addEventListener("click", () => {
+      stopAllPianoVoices(true);
+    });
+
+    /* Initialisation */
+    buildRefTones();
+    buildPianoKeyboard();
+    drawGauge();
+    requestAnimationFrame(() => {
+      scrollToMidi(ALTO_A4_MIDI, true);
+    });
+    window.addEventListener("resize", () => {
+      drawGauge();
+      syncScrubberToScroll();
+    });
+  </script>
 </body>
 </html>
