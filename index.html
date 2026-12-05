@@ -528,6 +528,7 @@
     .modal li { font-size: 0.85rem; line-height: 1.4; color: #cbd5e1; }
     .modal ul { padding-left: 16px; margin: 0; display: flex; flex-direction: column; gap: 5px; }
     .modal-footer { display: flex; justify-content: flex-end; gap: 6px; }
+    .ver-tag { font-size: 0.75rem; color: var(--muted); font-weight: 600; margin: 0; }
   </style>
 </head>
 <body>
@@ -607,7 +608,7 @@
               <option value="violin_gdae">Violon — GDAE</option>
               <option value="bass_4c_eadg">Basse 4c — EADG</option>
               <option value="bass_5c_beadg">Basse 5c — BEADG</option>
-              <option value="bouzouki_gdae">Bouzouki — GDAE</option>
+              <option value="bouzouki_gdad">Bouzouki irlandais — GDAD</option>
             </select>
             <div id="stringTones" class="string-tones"></div>
           </div>
@@ -633,6 +634,7 @@
             </optgroup>
             <optgroup label="Réseau">
               <option value="online:acoustic_grand_piano">Grand piano</option>
+              <option value="online:violin">Violon</option>
               <option value="online:viola">Alto</option>
               <option value="online:acoustic_guitar_nylon">Guitare</option>
             </optgroup>
@@ -679,6 +681,7 @@
   </div>
 
   <script>
+    const APP_VERSION = "v1.00";
     const NOTE_NAMES_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     const NOTE_NAMES_FR = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
     const IS_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -728,7 +731,7 @@
       tenor_banjo_gdae: {
         label: "Banjo ténor GDAE",
         strings: [
-          { label: "G3", midi: 55 }, { label: "D4", midi: 62 }, { label: "A4", midi: 69 }, { label: "E5", midi: 76 }
+          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
         ]
       },
       violin_gdae: {
@@ -750,10 +753,10 @@
           { label: "D2", midi: 38 }, { label: "G2", midi: 43 }
         ]
       },
-      bouzouki_gdae: {
-        label: "Bouzouki GDAE",
+      bouzouki_gdad: {
+        label: "Bouzouki irlandais GDAD",
         strings: [
-          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
+          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A2", midi: 45 }, { label: "D3", midi: 50 }
         ]
       }
     };
@@ -876,8 +879,8 @@
 
     let modalActionCallback = null;
     function openModal(title, htmlContent, actionLabel = null, onAction = null) {
-      dom.modalTitle.textContent = title;
-      dom.modalBody.innerHTML = htmlContent;
+      dom.modalTitle.textContent = `${title} · ${APP_VERSION}`;
+      dom.modalBody.innerHTML = `<p class="ver-tag">Version : ${APP_VERSION}</p>` + htmlContent;
       modalActionCallback = onAction;
       if (actionLabel && typeof onAction === "function") {
         dom.modalActionBtn.textContent = actionLabel;
@@ -931,10 +934,10 @@
         try {
           const t = ctx ? ctx.currentTime : 0;
           gain.gain.cancelScheduledValues(t);
-          gain.gain.setTargetAtTime(0.00001, t, 0.015);
+          gain.gain.setTargetAtTime(0.00001, t, 0.025);
           setTimeout(() => {
             try { osc.stop(); osc.disconnect(); gain.disconnect(); } catch (_) {}
-          }, 70);
+          }, 160);
         } catch (_) {}
         refOscNodes = null;
       }
@@ -953,7 +956,7 @@
       osc.type = "triangle";
       osc.frequency.setValueAtTime(midiToFreq(midi, state.a4), now);
       gain.gain.setValueAtTime(0.00001, now);
-      gain.gain.setTargetAtTime(0.18, now, 0.012);
+      gain.gain.setTargetAtTime(0.18, now, 0.015);
       osc.connect(gain); gain.connect(ctx.destination); osc.start(now);
       refOscNodes = { osc, gain, ctx };
       state.refPlayingMidi = midi;
@@ -1169,25 +1172,14 @@
         osc.connect(g); g.connect(gain); osc.start(now);
         nodes.push(osc, g);
       };
-      if (preset === "organ") {
-        addOsc("sine", 1, 0.55); addOsc("sine", 2, 0.35); addOsc("sine", 3, 0.15);
-        gain.gain.setTargetAtTime(0.22, now, 0.015);
-      } else if (preset === "pluck") {
-        addOsc("sawtooth", 1, 0.42); addOsc("triangle", 2, 0.24);
-        gain.gain.setTargetAtTime(0.24, now, 0.008);
-        gain.gain.setTargetAtTime(0.07, now + 0.04, 0.18);
-      } else if (preset === "warm") {
-        addOsc("sine", 1, 0.5); addOsc("triangle", 1, 0.26, -5); addOsc("triangle", 1, 0.26, 5);
-        gain.gain.setTargetAtTime(0.19, now, 0.045);
-      } else {
-        addOsc("triangle", 1, 0.62); addOsc("sine", 2, 0.2);
-        gain.gain.setTargetAtTime(0.23, now, 0.012);
-        gain.gain.setTargetAtTime(0.13, now + 0.03, 0.15);
-      }
+      if (preset === "organ") { addOsc("sine", 1, 0.55); addOsc("sine", 2, 0.35); addOsc("sine", 3, 0.15); gain.gain.setTargetAtTime(0.22, now, 0.015); }
+      else if (preset === "pluck") { addOsc("sawtooth", 1, 0.42); addOsc("triangle", 2, 0.24); gain.gain.setTargetAtTime(0.24, now, 0.008); gain.gain.setTargetAtTime(0.07, now + 0.04, 0.18); }
+      else if (preset === "warm") { addOsc("sine", 1, 0.5); addOsc("triangle", 1, 0.26, -5); addOsc("triangle", 1, 0.26, 5); gain.gain.setTargetAtTime(0.19, now, 0.045); }
+      else { addOsc("triangle", 1, 0.62); addOsc("sine", 2, 0.2); gain.gain.setTargetAtTime(0.23, now, 0.012); gain.gain.setTargetAtTime(0.13, now + 0.03, 0.15); }
       gain.connect(ctx.destination); nodes.push(gain);
 
       return (immediate = false) => {
-        const t = ctx.currentTime, tau = immediate ? 0.012 : 0.025, cleanupMs = immediate ? 60 : 120;
+        const t = ctx.currentTime, tau = immediate ? 0.015 : 0.025, cleanupMs = immediate ? 100 : 160;
         try {
           gain.gain.cancelScheduledValues(t);
           gain.gain.setTargetAtTime(0.00001, t, tau);
@@ -1251,7 +1243,7 @@
           gain.gain.setTargetAtTime(0.85, now, 0.008);
           src.connect(gain); gain.connect(ctx.destination); src.start(now);
           state.activeVoices.set(midi, { stop: (imm = false) => {
-            const t = ctx.currentTime, tau = imm ? 0.012 : 0.025, cleanupMs = imm ? 60 : 120;
+            const t = ctx.currentTime, tau = imm ? 0.015 : 0.025, cleanupMs = imm ? 100 : 160;
             try {
               gain.gain.cancelScheduledValues(t);
               gain.gain.setTargetAtTime(0.00001, t, tau);
