@@ -607,11 +607,11 @@
               <option value="guitar_dadgad">Guitare 6c — DADGAD</option>
               <option value="guitar_dgdgbd">Guitare 6c — DGDGBD</option>
               <option value="guitar_5c_cgdae">Guitare 5c (grave Do) — CGDAE</option>
-              <option value="tenor_banjo_gdae">Banjo ténor — GDAE</option>
+              <option value="irish_banjo_gdae">Banjo irlandais — GDAE</option>
+              <option value="bouzouki_gdae">Bouzouki — GDAE</option>
               <option value="violin_gdae">Violon — GDAE</option>
               <option value="bass_4c_eadg">Basse 4c — EADG</option>
               <option value="bass_5c_beadg">Basse 5c — BEADG</option>
-              <option value="bouzouki_gdad">Bouzouki irlandais — GDAD</option>
             </select>
             <div id="stringTones" class="string-tones"></div>
           </div>
@@ -684,7 +684,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v1.01";
+    const APP_VERSION = "v1.02";
     const NOTE_NAMES_EN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     const NOTE_NAMES_FR = ["Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
     const IS_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
@@ -731,8 +731,14 @@
           { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
         ]
       },
-      tenor_banjo_gdae: {
-        label: "Banjo ténor GDAE",
+      irish_banjo_gdae: {
+        label: "Banjo irlandais GDAE",
+        strings: [
+          { label: "G3", midi: 55 }, { label: "D4", midi: 62 }, { label: "A4", midi: 69 }, { label: "E5", midi: 76 }
+        ]
+      },
+      bouzouki_gdae: {
+        label: "Bouzouki GDAE",
         strings: [
           { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A3", midi: 57 }, { label: "E4", midi: 64 }
         ]
@@ -754,12 +760,6 @@
         strings: [
           { label: "B0", midi: 23 }, { label: "E1", midi: 28 }, { label: "A1", midi: 33 },
           { label: "D2", midi: 38 }, { label: "G2", midi: 43 }
-        ]
-      },
-      bouzouki_gdad: {
-        label: "Bouzouki irlandais GDAD",
-        strings: [
-          { label: "G2", midi: 43 }, { label: "D3", midi: 50 }, { label: "A2", midi: 45 }, { label: "D3", midi: 50 }
         ]
       }
     };
